@@ -1,0 +1,565 @@
+// =============================================================================
+// ad.js — a simulation of "Active Directory Users and Computers" (ADUC),
+// the console IT support uses every day to manage users, groups and computers.
+//
+// Layout mirrors the real tool: menu bar, toolbar, a tree of containers on the
+// left and the objects inside the selected container on the right.
+// Right-click (or double-click) objects, exactly as you would in the real console.
+//
+// Sim.act.* holds the actual changes (unlock, reset password, move ...). The
+// terminal uses the same functions, so a PowerShell command and a right-click
+// do exactly the same thing — as they do in real life.
+// =============================================================================
+(function () {
+  const S = Sim, h = S.h;
+
+  // What the learner currently has selected in the console
+  const ui = { sel: 'bw-staff', open: { root: 1, bw: 1, 'bw-staff': 1 }, pick: null };
+
+  const ICON = { user: '👤', group: '👥', computer: '💻', ou: '📂', container: '📁', domain: '🏢' };
+  const CX = { root: 'ad.domain', builtin: 'ad.c.builtin', computers: 'ad.c.computers', dc: 'ad.c.dc', users: 'ad.c.users', 'bw-groups': 'ad.ou.groups', 'bw-ws': 'ad.ou.ws', 'bw-servers': 'ad.ou.servers', 'bw-svc': 'ad.ou.svc', 'bw-disabled': 'ad.ou.disabled' };
+  const cx = c => CX[c.id] || 'ad.ou';
+  const kids = id => S.state.containers.filter(c => c.parent === id).sort((a, b) => a.name.localeCompare(b.name));
+  const typeText = o => o.type === 'user' ? 'User' : o.type === 'computer' ? 'Computer' : `${o.gtype} Group - ${o.scope}`;
+  const objX = o => o.type === 'group' ? 'ad.obj.group' : o.type === 'computer' ? (o.enabled ? 'ad.obj.computer' : 'ad.obj.computer.disabled') : (o.locked ? 'ad.obj.user.locked' : !o.enabled ? 'ad.obj.user.disabled' : 'ad.obj.user');
+  const syncNote = u => u.type !== 'user' ? '' : S.inSyncScope(u)
+    ? '<p class="sync">🔄 This account is in the OU that Entra Connect synchronises, so the change is copied to Microsoft 365 at the next sync cycle (up to 30 minutes in real life; instant in this simulator).</p>'
+    : '<p class="sync">This account is outside the synchronised OU, so Microsoft 365 never sees it.</p>';
+
+  // ---------------------------------------------------------------------------
+  // Sim.act — the real changes. Shared with the terminal.
+  // ---------------------------------------------------------------------------
+  S.act = {
+    unlock(u) {
+      u.locked = false; u.badPwd = 0;
+      S.did(`Unlocked ${u.display}`, `<p>Active Directory cleared the <code>lockoutTime</code> attribute and set the bad-password counter back to 0. ${h(u.first)} can sign in again straight away with their <b>existing</b> password — unlocking does not change it.</p><p>If the account locks again within minutes, something is still sending an old password: a phone's mail app, a mapped drive, a saved Wi-Fi password or a second PC that is still logged on.</p>`);
+    },
+    resetPassword(u, must, unlock) {
+      u.pwdResets++; u.mustChange = !!must;
+      u.pwdLastSet = must ? null : new Date().toISOString();
+      if (unlock && u.locked) { u.locked = false; u.badPwd = 0; }
+      S.did(`Reset password for ${u.display}`, `<p>The domain controller replaced the account's password hash. The old password stopped working immediately.</p>` +
+        (must ? `<p><code>pwdLastSet</code> was set to 0, which forces ${h(u.first)} to choose a new private password at the next sign-in — so you never know their real password.</p>` : `<p>You did <b>not</b> tick "must change password", so you now know this user's password. That is normally against policy.</p>`) +
+        (unlock ? '<p>The account was also unlocked.</p>' : '') + syncNote(u));
+    },
+    setEnabled(o, on) {
+      o.enabled = on;
+      const n = S.nameOf(o);
+      S.did(`${on ? 'Enabled' : 'Disabled'} ${n}`, on
+        ? `<p>The ACCOUNTDISABLE flag was removed from <code>userAccountControl</code>. ${h(n)} can authenticate again.</p>${syncNote(o)}`
+        : `<p>The ACCOUNTDISABLE flag was set in <code>userAccountControl</code>. New sign-ins are refused, but nothing is deleted: mailbox, files, group memberships and the SID are all kept, so the account can be re-enabled later.</p><p>Someone already signed in can keep working until their Kerberos ticket expires (up to 10 hours). For an urgent case also reset the password and sign them out of Microsoft 365.</p>${syncNote(o)}`);
+    },
+    addToGroup(o, g) {
+      if (g.members.includes(o.id)) return false;
+      g.members.push(o.id);
+      S.did(`Added ${S.nameOf(o)} to ${g.name}`, `<p>${h(S.nameOf(o))} was added to the group's <code>member</code> attribute. Group purpose: <i>${h(g.desc)}</i></p><p>Access comes from the group, not from the person. The new membership is put into the user's security token only when they <b>sign out and back in</b> (or the PC restarts for computer accounts) — until then nothing changes for them.</p>`);
+      return true;
+    },
+    removeFromGroup(o, g) {
+      if (!g.members.includes(o.id)) return false;
+      g.members = g.members.filter(m => m !== o.id);
+      S.did(`Removed ${S.nameOf(o)} from ${g.name}`, `<p>${h(S.nameOf(o))} no longer gets whatever <b>${h(g.name)}</b> grants (${h(g.desc)}). As with adding, it takes effect at their next sign-in.</p>`);
+      return true;
+    },
+    move(o, dest) {
+      const from = S.pathOf(o.parent);
+      o.parent = dest;
+      S.did(`Moved ${S.nameOf(o)}`, `<p>From <code>${h(from)}</code> to <code>${h(S.pathOf(dest))}</code>.</p><p>Moving changes the object's distinguished name and — more importantly — which <b>Group Policies</b> apply to it, because policies are linked to OUs. Group memberships and the password are not affected.</p>${syncNote(o)}`);
+    },
+    resetComputer(c) {
+      c.resetCount++; c.trustBroken = false;
+      S.did(`Reset computer account ${c.name}`, `<p>Every domain PC has its own account and secret password that it changes automatically every 30 days. When the PC and the domain disagree about that password you get <i>"The trust relationship between this workstation and the primary domain failed"</i>.</p><p>Resetting puts the account back to a known state so the secure channel can be re-established. In real life you then re-join the PC to the domain, or run <code>Test-ComputerSecureChannel -Repair</code> on it as a local admin.</p>`);
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // Main console
+  // ---------------------------------------------------------------------------
+  function treeNode(c, depth) {
+    const ks = kids(c.id), open = ui.open[c.id];
+    return `<div class="tn ${ui.sel === c.id ? 'sel' : ''}" style="padding-left:${6 + depth * 16}px" data-act="sel" data-id="${c.id}" data-x="${cx(c)}">` +
+      `<span class="tw" data-act="tog" data-id="${c.id}">${ks.length ? (open ? '▾' : '▸') : ''}</span><span class="ti">${ICON[c.kind]}</span>${h(c.name)}</div>` +
+      (open ? ks.map(k => treeNode(k, depth + 1)).join('') : '');
+  }
+
+  function rows() {
+    const cs = kids(ui.sel).map(c => `<tr data-id="${c.id}" data-kind="c" class="${ui.pick === c.id ? 'sel' : ''}" data-x="${cx(c)}"><td><span class="ti">${ICON[c.kind]}</span>${h(c.name)}</td><td>${c.kind === 'ou' ? 'Organizational Unit' : 'Container'}</td><td></td></tr>`);
+    const order = { user: 1, group: 2, computer: 3 };
+    const os = S.state.objects.filter(o => o.parent === ui.sel).sort((a, b) => order[a.type] - order[b.type] || S.nameOf(a).localeCompare(S.nameOf(b)))
+      .map(o => `<tr data-id="${o.id}" data-kind="o" class="${ui.pick === o.id ? 'sel' : ''} ${o.enabled === false ? 'off' : ''}" data-x="${objX(o)}"><td><span class="ti">${ICON[o.type]}${o.enabled === false ? '<sub>⬇</sub>' : ''}${o.locked ? '<sub>🔒</sub>' : ''}</span>${h(S.nameOf(o))}</td><td>${h(typeText(o))}</td><td>${h(o.desc || '')}</td></tr>`);
+    return cs.concat(os);
+  }
+
+  S.views.ad = {
+    render(root) {
+      const r = rows();
+      root.innerHTML = `
+      <div class="mmc">
+        <div class="mmc-title" data-x="ad.window"><span>🗂️ Active Directory Users and Computers</span><em>simulation</em></div>
+        <div class="mmc-menu">
+          <button data-x="ad.menu.file">File</button><button data-act="action" data-x="ad.menu.action">Action</button><button data-x="ad.menu.view">View</button><button data-x="ad.menu.help">Help</button>
+        </div>
+        <div class="mmc-tools">
+          <button data-act="up" data-x="ad.tb.up" title="Up one level">⬆</button><span class="tsep"></span>
+          <button data-act="newuser" data-x="ad.tb.newuser">👤➕ New user</button>
+          <button data-act="newgroup" data-x="ad.tb.newgroup">👥➕ New group</button>
+          <button data-act="newou" data-x="ad.tb.newou">📂➕ New OU</button><span class="tsep"></span>
+          <button data-act="find" data-x="ad.tb.find">🔍 Find…</button>
+          <button data-act="props" data-x="ad.tb.props">📋 Properties</button>
+          <button data-act="del" data-x="ad.tb.delete">✖ Delete</button>
+          <button data-act="refresh" data-x="ad.tb.refresh">🔄 Refresh</button>
+        </div>
+        <div class="mmc-main">
+          <div class="mmc-tree" data-scroll="adtree">
+            <div class="tn top" data-x="ad.window"><span class="tw"></span><span class="ti">🗂️</span>Active Directory Users and Computers [BW-DC01.${h(S.DOMAIN)}]</div>
+            ${treeNode(S.container('root'), 1)}
+          </div>
+          <div class="mmc-list" data-scroll="adlist">
+            <table><thead><tr><th data-x="ad.col.name">Name</th><th data-x="ad.col.type">Type</th><th data-x="ad.col.desc">Description</th></tr></thead>
+            <tbody>${r.join('') || '<tr class="empty"><td colspan="3">There are no items to show in this view.</td></tr>'}</tbody></table>
+          </div>
+        </div>
+        <div class="mmc-status" data-x="ad.status"><span>${h(S.pathOf(ui.sel))}</span><span>${r.length} object${r.length === 1 ? '' : 's'}</span><span>Tip: right-click an object for its actions · double-click for Properties</span></div>
+      </div>`;
+
+      root.onclick = e => {
+        const a = e.target.closest('[data-act]');
+        if (a) return act(a.dataset.act, a.dataset.id, e);
+        const tr = e.target.closest('tr[data-id]');
+        if (tr) { ui.pick = tr.dataset.id; S.$$('.mmc-list tr.sel', root).forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); }
+      };
+      root.ondblclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) openItem(tr.dataset.id); };
+      root.oncontextmenu = e => {
+        const tr = e.target.closest('tr[data-id]'), tn = e.target.closest('.tn[data-id]');
+        if (tr) { ui.pick = tr.dataset.id; S.$$('.mmc-list tr.sel', root).forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); S.ctx(e, menuFor(tr.dataset.id)); }
+        else if (tn) S.ctx(e, menuFor(tn.dataset.id));
+        else if (e.target.closest('.mmc-list')) S.ctx(e, menuFor(ui.sel));
+      };
+    }
+  };
+
+  function act(name, id, e) {
+    const picked = ui.pick && (S.obj(ui.pick) || S.container(ui.pick));
+    if (name === 'sel') { ui.sel = id; ui.pick = null; ui.open[id] = 1; S.render(); }
+    else if (name === 'tog') { ui.open[id] = !ui.open[id]; S.render(); }
+    else if (name === 'up') { const c = S.container(ui.sel); if (c && c.parent) { ui.sel = c.parent; ui.pick = null; S.render(); } }
+    else if (name === 'newuser') newUser(ui.sel);
+    else if (name === 'newgroup') newGroup(ui.sel);
+    else if (name === 'newou') newOU(ui.sel);
+    else if (name === 'find') find();
+    else if (name === 'refresh') { S.render(); S.toast('View refreshed from BW-DC01.'); }
+    else if (name === 'props') { if (picked && picked.type) openItem(picked.id); else S.alert('Properties', 'Select a user, group or computer in the list first, then choose Properties.'); }
+    else if (name === 'del') { if (picked) del(picked.id); else S.alert('Delete', 'Select an object in the list first.'); }
+    else if (name === 'action') S.ctx(e, menuFor(ui.pick || ui.sel));
+  }
+
+  function openItem(id) {
+    const o = S.obj(id);
+    if (!o) { ui.sel = id; ui.pick = null; ui.open[id] = 1; return S.render(); }
+    if (o.type === 'user') userProps(o); else if (o.type === 'group') groupProps(o); else computerProps(o);
+  }
+
+  // Right-click menus — the same entries the real console shows.
+  function menuFor(id) {
+    const o = S.obj(id);
+    if (!o) {
+      const c = S.container(id);
+      return [
+        { label: 'New  ›  User', x: 'ad.tb.newuser', onClick: () => newUser(id) },
+        { label: 'New  ›  Group', x: 'ad.tb.newgroup', onClick: () => newGroup(id) },
+        { label: 'New  ›  Organizational Unit', x: 'ad.tb.newou', onClick: () => newOU(id) },
+        { sep: 1 },
+        { label: 'Find…', x: 'ad.tb.find', onClick: find },
+        { label: 'Delete', x: 'ad.tb.delete', disabled: c.kind !== 'ou', onClick: () => del(id) },
+        { label: 'Refresh', x: 'ad.tb.refresh', onClick: () => S.render() }
+      ];
+    }
+    if (o.type === 'user') return [
+      { label: 'Add to a group…', x: 'ad.m.addgroup', onClick: () => addToGroups(o) },
+      { label: o.enabled ? 'Disable Account' : 'Enable Account', x: 'ad.m.disable', onClick: () => { S.act.setEnabled(o, !o.enabled); S.commit(); S.alert('Active Directory Domain Services', `Object ${h(o.display)} has been ${o.enabled ? 'enabled' : 'disabled'}.`); } },
+      { label: 'Reset Password…', x: 'ad.m.reset', onClick: () => resetPw(o) },
+      { label: 'Move…', x: 'ad.m.move', onClick: () => move(o) },
+      { sep: 1 },
+      { label: 'Delete', x: 'ad.tb.delete', onClick: () => del(id) },
+      { sep: 1 },
+      { label: 'Properties', bold: true, x: 'ad.tb.props', onClick: () => userProps(o) }
+    ];
+    if (o.type === 'group') return [
+      { label: 'Move…', x: 'ad.m.move', onClick: () => move(o) },
+      { label: 'Delete', x: 'ad.tb.delete', onClick: () => del(id) },
+      { sep: 1 },
+      { label: 'Properties', bold: true, x: 'ad.tb.props', onClick: () => groupProps(o) }
+    ];
+    return [
+      { label: o.enabled ? 'Disable Account' : 'Enable Account', x: 'ad.m.disable', onClick: () => { S.act.setEnabled(o, !o.enabled); S.commit(); } },
+      { label: 'Reset Account', x: 'ad.m.resetcomp', onClick: () => S.confirm('Active Directory Domain Services', `Are you sure you want to reset this computer account?<br><br><b>${h(o.name)}</b>`, () => { S.act.resetComputer(o); S.commit(); S.alert('Active Directory Domain Services', `Account ${h(o.name)} was successfully reset.`); }) },
+      { label: 'Move…', x: 'ad.m.move', onClick: () => move(o) },
+      { sep: 1 },
+      { label: 'Delete', x: 'ad.tb.delete', onClick: () => del(id) },
+      { sep: 1 },
+      { label: 'Properties', bold: true, x: 'ad.tb.props', onClick: () => computerProps(o) }
+    ];
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reset Password dialog
+  // ---------------------------------------------------------------------------
+  function resetPw(u) {
+    S.modal({
+      title: 'Reset Password', width: 400,
+      body: `<div class="frm">
+        <label data-x="ad.rp.new">New password:<input type="password" id="rp1" autocomplete="off"></label>
+        <label data-x="ad.rp.new">Confirm password:<input type="password" id="rp2" autocomplete="off"></label>
+        <label class="ck" data-x="ad.rp.must"><input type="checkbox" id="rpm" checked> User must change password at next logon</label>
+        <p class="note">The user must logoff and then logon again for the change to take effect.</p>
+        <p data-x="ad.rp.lock">Account Lockout Status on this Domain Controller: <b>${u.locked ? 'Locked out' : 'Unlocked'}</b></p>
+        <label class="ck" data-x="ad.rp.unlock"><input type="checkbox" id="rpu" ${u.locked ? '' : 'disabled'}> Unlock the user's account</label>
+        <p class="simtip" data-x="ad.rp.policy">Brightwave password policy: at least 8 characters, using 3 of these 4 — lower case, UPPER case, numbers, symbols — and not containing the logon name.</p>
+      </div>`,
+      buttons: [{
+        label: 'OK', primary: true, onClick: m => {
+          const p1 = m.$('#rp1').value, p2 = m.$('#rp2').value, must = m.$('#rpm').checked;
+          if (p1 !== p2) { S.alert('Active Directory Domain Services', 'The New and Confirm passwords must match. Please re-type them.', null, '⛔'); return false; }
+          if (!S.pwOk(p1, u.sam)) { S.alert('Active Directory Domain Services', `Windows cannot complete the password change for ${h(u.display)} because:<br><br>The password does not meet the password policy requirements. Check the minimum password length, password complexity and password history requirements.`, null, '⛔'); S.explain('ad.rp.policy', true); return false; }
+          if (must && u.pwdNeverExpires) { S.alert('Active Directory Domain Services', 'This account has "Password never expires" set, so the user will not be required to change the password at next logon. Untick one of the two options.', null, '⚠️'); return false; }
+          S.act.resetPassword(u, must, m.$('#rpu').checked);
+          S.commit();
+          S.alert('Active Directory Domain Services', `The password for ${h(u.display)} has been changed.`);
+        }
+      }, { label: 'Cancel' }]
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Add to group / Move / Delete / Find
+  // ---------------------------------------------------------------------------
+  const groupItems = exclude => S.all('group').filter(g => !exclude.includes(g.id) && g.id !== 'g-du' && g.id !== 'g-dcomp').map(g => ({ id: g.id, label: g.name, sub: g.desc }));
+
+  function addToGroups(o) {
+    S.pick({
+      title: 'Select Groups', x: 'ad.picker', prompt: 'Enter the object names to select:', items: groupItems(S.groupsOf(o.id).map(g => g.id)),
+      onPick: ids => { ids.forEach(id => S.act.addToGroup(o, S.obj(id))); S.commit(); S.alert('Active Directory Domain Services', 'The Add to Group operation was successfully completed.'); }
+    });
+  }
+
+  function move(o) {
+    const opts = [];
+    (function walk(c, d) { opts.push(`<label class="pick-row" style="padding-left:${8 + d * 16}px"><input type="radio" name="mv" value="${c.id}" ${c.kind === 'domain' ? 'disabled' : ''}><span>${ICON[c.kind]} ${h(c.name)}</span></label>`); kids(c.id).forEach(k => walk(k, d + 1)); })(S.container('root'), 0);
+    S.modal({
+      title: 'Move', width: 380,
+      body: `<div class="frm"><p data-x="ad.m.move">Move object into container:</p><div class="pick-list tall">${opts.join('')}</div></div>`,
+      buttons: [{ label: 'OK', primary: true, onClick: m => { const c = m.$('input[name=mv]:checked'); if (!c) return false; if (c.value !== o.parent) { S.act.move(o, c.value); S.commit(); } } }, { label: 'Cancel' }]
+    });
+  }
+
+  function del(id) {
+    const o = S.obj(id), c = S.container(id);
+    if (c) {
+      if (c.kind !== 'ou') return S.alert('Active Directory Domain Services', 'Built-in containers cannot be deleted.', null, '⛔');
+      if (c.protected) { S.explain('ad.protect', true); return S.alert('Active Directory Domain Services', `You do not have sufficient privileges to delete ${h(c.name)}, or this object is protected from accidental deletion.`, null, '⛔'); }
+      if (kids(id).length || S.state.objects.some(x => x.parent === id)) return S.alert('Active Directory Domain Services', 'This OU still contains objects. Move or delete them first.', null, '⛔');
+      return S.confirm('Active Directory Domain Services', `Are you sure you want to delete the Organizational Unit named '${h(c.name)}'?`, () => {
+        S.state.containers = S.state.containers.filter(x => x.id !== id); if (ui.sel === id) ui.sel = c.parent; ui.pick = null;
+        S.did(`Deleted OU ${c.name}`, '<p>The empty OU was removed from the directory. Any Group Policy that was linked to it no longer applies to anything.</p>'); S.commit();
+      });
+    }
+    if (!o) return;
+    if (['u-admin', 'u-guest', 'u-krbtgt', 'u-you', 'c-dc01', 'c-dc02', 'c-it01'].includes(id) || (o.type === 'group' && (o.parent === 'builtin' || o.parent === 'users'))) {
+      return S.alert('Active Directory Domain Services', `${h(S.nameOf(o))} is a critical object in this simulation and cannot be deleted. In a real domain, deleting built-in accounts, domain controllers or your own admin account can take the whole company offline.`, null, '⛔');
+    }
+    const kind = o.type === 'user' ? 'User' : o.type === 'group' ? 'Group' : 'Computer';
+    S.explain('ad.tb.delete', true);
+    S.confirm('Active Directory Domain Services', `Are you sure you want to delete the ${kind} named '${h(S.nameOf(o))}'?`, () => {
+      const name = S.nameOf(o);
+      S.purge(id); ui.pick = null;
+      S.did(`Deleted ${kind.toLowerCase()} ${name}`, `<p>The object and its unique security identifier (SID) are gone. Every permission and group membership that pointed at that SID is now orphaned.</p><p>Creating a new object with the same name does <b>not</b> bring access back — it gets a new SID. That is why companies <b>disable</b> leavers first and only delete after a retention period. (With the AD Recycle Bin enabled an admin can restore a deleted object for 180 days.)</p>`);
+      S.commit();
+    });
+  }
+
+  function find() {
+    const m = S.modal({
+      title: 'Find Users, Contacts, and Groups', width: 520,
+      body: `<div class="frm"><div class="row2"><label data-x="ad.tb.find">Find:<select id="ft"><option value="">Users, Groups and Computers</option><option value="user">Users</option><option value="group">Groups</option><option value="computer">Computers</option></select></label>
+        <label data-x="ad.tb.find">Name:<input type="text" id="fq" placeholder="name or logon name"></label></div>
+        <div class="pick-list tall" id="fr"><div class="pick-none">Type a name and press Enter (or click Find Now).</div></div></div>`,
+      buttons: [{ label: 'Find Now', primary: true, onClick: () => { run(); return false; } }, { label: 'Close' }]
+    });
+    function run() {
+      const q = m.$('#fq').value.trim().toLowerCase(), t = m.$('#ft').value;
+      const res = S.state.objects.filter(o => o.parent && (!t || o.type === t) && (S.nameOf(o) + ' ' + (o.sam || '')).toLowerCase().includes(q));
+      m.$('#fr').innerHTML = res.length ? res.map(o => `<div class="pick-row find-row" data-id="${o.id}"><span>${ICON[o.type]} ${h(S.nameOf(o))}</span><em>${h(typeText(o))} · ${h(S.pathOf(o.parent))}</em></div>`).join('') : '<div class="pick-none">No items match the current search.</div>';
+      m.$$('.find-row').forEach(r => {
+        r.ondblclick = () => openItem(r.dataset.id);
+        r.oncontextmenu = e => S.ctx(e, menuFor(r.dataset.id));
+        r.onclick = () => { const o = S.obj(r.dataset.id); ui.sel = o.parent; ui.pick = o.id; for (let c = S.container(o.parent); c; c = S.container(c.parent)) ui.open[c.id] = 1; S.render(); };
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Properties dialogs (tabbed, like the real ones)
+  // ---------------------------------------------------------------------------
+  // Shared plumbing: a draft object "d" is edited by inputs marked data-f; nothing
+  // is written to the directory until OK or Apply — just like the real dialogs.
+  function tabbed(title, tabs, start, pane, apply, width) {
+    let tab = start || tabs[0];
+    const m = S.modal({
+      title, width: width || 480, body: '',
+      buttons: [{ label: 'OK', primary: true, onClick: () => apply() }, { label: 'Cancel' }, { label: 'Apply', x: 'ad.p.apply', onClick: () => { apply(); draw(); return false; } }]
+    });
+    function draw() {
+      m.body.innerHTML = `<div class="tabs">${tabs.map(t => `<button class="${t === tab ? 'on' : ''}" data-tab="${t}" data-x="ad.tab.${t.toLowerCase().replace(/\s/g, '')}">${t}</button>`).join('')}</div><div class="tabpane">${pane(tab)}</div>`;
+      m.$$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+      m.$$('[data-f]').forEach(inp => { const set = () => m.onField(inp.dataset.f, inp.type === 'checkbox' ? inp.checked : inp.value); inp.oninput = set; inp.onchange = set; });
+      if (m.onDraw) m.onDraw();
+    }
+    m.draw = draw;
+    return m;
+  }
+  const field = (label, f, val, x, attrs) => `<label data-x="${x}">${label}<input type="text" data-f="${f}" value="${h(val)}" ${attrs || ''}></label>`;
+  const check = (label, f, val, x, attrs) => `<label class="ck" data-x="${x}"><input type="checkbox" data-f="${f}" ${val ? 'checked' : ''} ${attrs || ''}><span>${label}</span></label>`;
+
+  function userProps(u) {
+    const d = {
+      first: u.first, last: u.last, display: u.display, desc: u.desc, office: u.office, phone: u.phone, sam: u.sam, title: u.title, dept: u.dept, manager: u.manager || '',
+      unlock: false, mustChange: u.mustChange, cannotChange: u.cannotChange, pwdNeverExpires: u.pwdNeverExpires, disabled: !u.enabled, groups: S.groupsOf(u.id).map(g => g.id)
+    };
+    let selGroup = null;
+    const m = tabbed(u.display + ' Properties', ['General', 'Account', 'Organization', 'Member Of', 'Object'], null, tab => {
+      if (tab === 'General') return `<div class="frm">
+        <div class="row2">${field('First name:', 'first', d.first, 'ad.f.name')}${field('Last name:', 'last', d.last, 'ad.f.name')}</div>
+        ${field('Display name:', 'display', d.display, 'ad.f.display')}${field('Description:', 'desc', d.desc, 'ad.col.desc')}
+        <div class="row2">${field('Office:', 'office', d.office, 'ad.f.office')}${field('Telephone number:', 'phone', d.phone, 'ad.f.office')}</div>
+        <label data-x="ad.f.email">E-mail:<input type="text" value="${h(S.upn(u))}" disabled></label></div>`;
+      if (tab === 'Account') return `<div class="frm">
+        <label data-x="ad.f.upn">User logon name:<span class="inline"><input type="text" data-f="sam" value="${h(d.sam)}"><input type="text" value="@${h(S.MAIL)}" disabled></span></label>
+        <label data-x="ad.f.sam">User logon name (pre-Windows 2000):<span class="inline"><input type="text" value="${S.NETBIOS}\\" disabled><input type="text" value="${h(d.sam)}" disabled></span></label>
+        ${check(u.locked ? 'Unlock account. <b>This account is currently locked out on this Active Directory Domain Controller.</b>' : 'Unlock account', 'unlock', d.unlock, 'ad.f.unlock', u.locked ? '' : 'disabled')}
+        <fieldset data-x="ad.f.options"><legend>Account options:</legend>
+          ${check('User must change password at next logon', 'mustChange', d.mustChange, 'ad.rp.must')}
+          ${check('User cannot change password', 'cannotChange', d.cannotChange, 'ad.f.cannot')}
+          ${check('Password never expires', 'pwdNeverExpires', d.pwdNeverExpires, 'ad.f.never')}
+          ${check('Account is disabled', 'disabled', d.disabled, 'ad.m.disable')}
+        </fieldset>
+        <p data-x="ad.f.expires">Account expires: <b>${u.expires ? S.fmtDate(u.expires) : 'Never'}</b></p></div>`;
+      if (tab === 'Organization') return `<div class="frm">${field('Job Title:', 'title', d.title, 'ad.f.org')}${field('Department:', 'dept', d.dept, 'ad.f.org')}
+        <label data-x="ad.f.org">Company:<input type="text" value="${h(S.COMPANY)}" disabled></label>
+        <label data-x="ad.f.manager">Manager:<select data-f="manager"><option value="">(none)</option>${S.all('user').filter(x => x.id !== u.id && x.parent && S.inSyncScope(x)).map(x => `<option value="${x.id}" ${d.manager === x.id ? 'selected' : ''}>${h(x.display)} — ${h(x.title)}</option>`).join('')}</select></label></div>`;
+      if (tab === 'Member Of') return `<div class="frm"><p data-x="ad.tab.memberof">Member of:</p>
+        <div class="pick-list tall" data-x="ad.tab.memberof"><div class="pick-row static"><span>👥 Domain Users</span><em>${h(S.DOMAIN)}/Users (primary group)</em></div>${d.groups.map(id => { const g = S.obj(id); return `<div class="pick-row mo ${selGroup === id ? 'sel' : ''}" data-id="${id}"><span>👥 ${h(g.name)}</span><em>${h(S.pathOf(g.parent))}</em></div>`; }).join('')}</div>
+        <div class="btnrow"><button class="btn" id="moAdd" data-x="ad.m.addgroup">Add…</button><button class="btn" id="moRem" data-x="ad.f.remgroup">Remove</button></div>
+        <p class="note" data-x="ad.f.primary">Primary group: Domain Users</p></div>`;
+      return `<div class="frm"><table class="attrs">
+        <tr data-x="ad.a.dn"><th>distinguishedName</th><td>${h(S.dnOf(u))}</td></tr>
+        <tr data-x="ad.a.canon"><th>Canonical name</th><td>${h(S.pathOf(u.parent))}/${h(u.display)}</td></tr>
+        <tr data-x="ad.f.sam"><th>sAMAccountName</th><td>${h(u.sam)}</td></tr>
+        <tr data-x="ad.a.created"><th>whenCreated</th><td>${S.fmtDate(u.created)}</td></tr>
+        <tr data-x="ad.a.pwdlastset"><th>pwdLastSet</th><td>${u.pwdLastSet ? S.fmtDate(u.pwdLastSet) : '0 (must change at next logon)'}</td></tr>
+        <tr data-x="ad.a.lastlogon"><th>lastLogonTimestamp</th><td>${S.fmtDate(u.lastLogon)}</td></tr>
+        <tr data-x="ad.a.badpwd"><th>badPwdCount</th><td>${u.badPwd}</td></tr>
+        <tr data-x="ad.a.lockout"><th>lockoutTime</th><td>${u.locked ? 'Locked out (5 bad attempts)' : '0 (not locked)'}</td></tr>
+        <tr data-x="ad.a.uac"><th>userAccountControl</th><td>${u.enabled ? '512 (NORMAL_ACCOUNT)' : '514 (NORMAL_ACCOUNT | ACCOUNTDISABLE)'}</td></tr>
+      </table><p class="note">Read-only view of the raw attributes the other tabs are really editing.</p></div>`;
+    }, apply);
+
+    m.onField = (f, v) => { d[f] = v; };
+    m.onDraw = () => {
+      m.$$('.mo').forEach(r => r.onclick = () => { selGroup = r.dataset.id; m.draw(); });
+      const add = m.$('#moAdd'), rem = m.$('#moRem');
+      if (add) add.onclick = () => S.pick({ title: 'Select Groups', x: 'ad.picker', prompt: 'Enter the object names to select:', items: groupItems(d.groups), onPick: ids => { d.groups = d.groups.concat(ids); m.draw(); } });
+      if (rem) rem.onclick = () => { if (selGroup) { d.groups = d.groups.filter(g => g !== selGroup); selGroup = null; m.draw(); } };
+    };
+
+    function apply() {
+      const sam = d.sam.trim();
+      if (!sam || !d.display.trim()) { S.alert('Active Directory Domain Services', 'The logon name and display name cannot be empty.', null, '⛔'); return false; }
+      if (S.all('user').some(x => x.id !== u.id && x.sam.toLowerCase() === sam.toLowerCase())) { S.alert('Active Directory Domain Services', `The user logon name "${h(sam)}" is already in use in this enterprise. Choose another logon name.`, null, '⛔'); return false; }
+      if (d.mustChange && d.pwdNeverExpires) { S.alert('Active Directory Domain Services', 'You have selected both "Password never expires" and "User must change password at next logon". These options conflict — choose one.', null, '⚠️'); return false; }
+      if (d.mustChange && d.cannotChange) { S.alert('Active Directory Domain Services', 'You cannot select both "User must change password at next logon" and "User cannot change password" for the same user.', null, '⚠️'); return false; }
+      const notes = [];
+      if (d.first !== u.first || d.last !== u.last || d.display !== u.display) notes.push(`Name changed to <b>${h(d.display)}</b>. Their email address and logon name do not change unless you also change the logon name.`);
+      if (sam !== u.sam) notes.push(`Logon name changed from <code>${h(u.sam)}</code> to <code>${h(sam)}</code>. The user must sign in with the new name from now on; their profile, SID and access stay the same.`);
+      if (d.title !== u.title || d.dept !== u.dept || (d.manager || null) !== u.manager) notes.push('Organisation details updated. These feed the address book in Outlook and the org chart in Teams.');
+      Object.assign(u, { first: d.first.trim(), last: d.last.trim(), display: d.display.trim(), desc: d.desc, office: d.office, phone: d.phone, sam, title: d.title, dept: d.dept, manager: d.manager || null, cannotChange: d.cannotChange, pwdNeverExpires: d.pwdNeverExpires });
+      if (d.mustChange !== u.mustChange) { u.mustChange = d.mustChange; if (d.mustChange) u.pwdLastSet = null; notes.push(d.mustChange ? 'User must now change password at next logon.' : 'The "must change password" flag was cleared.'); }
+      if (notes.length) S.did(`Updated ${u.display}`, `<ul>${notes.map(n => `<li>${n}</li>`).join('')}</ul>${syncNote(u)}`);
+      if (d.unlock && u.locked) { S.act.unlock(u); d.unlock = false; }
+      if (d.disabled === u.enabled) S.act.setEnabled(u, !d.disabled);
+      const cur = S.groupsOf(u.id).map(g => g.id);
+      d.groups.filter(g => !cur.includes(g)).forEach(g => S.act.addToGroup(u, S.obj(g)));
+      cur.filter(g => !d.groups.includes(g)).forEach(g => S.act.removeFromGroup(u, S.obj(g)));
+      S.commit();
+      return true;
+    }
+    m.draw();
+  }
+
+  function groupProps(g) {
+    const d = { name: g.name, desc: g.desc, members: g.members.slice() };
+    let selM = null;
+    const implicit = g.id === 'g-du' || g.id === 'g-dcomp';
+    const m = tabbed(g.name + ' Properties', ['General', 'Members'], null, tab => {
+      if (tab === 'General') return `<div class="frm">${field('Group name (pre-Windows 2000):', 'name', d.name, 'ad.obj.group')}${field('Description:', 'desc', d.desc, 'ad.col.desc')}
+        <div class="row2"><fieldset data-x="ad.g.scope"><legend>Group scope</legend>${['Domain local', 'Global', 'Universal'].map(s => `<label class="ck"><input type="radio" disabled ${g.scope === s ? 'checked' : ''}> ${s}</label>`).join('')}${g.scope === 'Builtin local' ? '<label class="ck"><input type="radio" disabled checked> Builtin local</label>' : ''}</fieldset>
+        <fieldset data-x="ad.g.type"><legend>Group type</legend>${['Security', 'Distribution'].map(s => `<label class="ck"><input type="radio" disabled ${g.gtype === s ? 'checked' : ''}> ${s}</label>`).join('')}</fieldset></div></div>`;
+      return `<div class="frm"><p data-x="ad.tab.members">Members:</p><div class="pick-list tall" data-x="ad.tab.members">${implicit ? '<div class="pick-none">Membership of this group is automatic (it is every account\'s primary group), so members are not listed here.</div>' : d.members.map(id => { const o = S.obj(id); return o ? `<div class="pick-row mo ${selM === id ? 'sel' : ''}" data-id="${id}"><span>${ICON[o.type]} ${h(S.nameOf(o))}</span><em>${h(S.pathOf(o.parent))}</em></div>` : ''; }).join('') || '<div class="pick-none">This group has no members.</div>'}</div>
+        <div class="btnrow"><button class="btn" id="gmAdd" data-x="ad.m.addgroup" ${implicit ? 'disabled' : ''}>Add…</button><button class="btn" id="gmRem" data-x="ad.f.remgroup" ${implicit ? 'disabled' : ''}>Remove</button></div></div>`;
+    }, () => {
+      if (!d.name.trim()) return false;
+      if (d.name !== g.name || d.desc !== g.desc) { g.name = d.name.trim(); g.desc = d.desc; S.did(`Updated group ${g.name}`, '<p>Name/description changed. Renaming a group does not affect its members or the permissions it grants, because permissions point at the group\'s SID, not its name.</p>'); }
+      d.members.filter(id => !g.members.includes(id)).forEach(id => S.act.addToGroup(S.obj(id), g));
+      g.members.filter(id => !d.members.includes(id)).forEach(id => S.act.removeFromGroup(S.obj(id), g));
+      S.commit();
+      return true;
+    });
+    m.onField = (f, v) => { d[f] = v; };
+    m.onDraw = () => {
+      m.$$('.mo').forEach(r => r.onclick = () => { selM = r.dataset.id; m.draw(); });
+      const add = m.$('#gmAdd'), rem = m.$('#gmRem');
+      if (add) add.onclick = () => S.pick({ title: 'Select Users, Contacts, Computers, or Groups', x: 'ad.picker', prompt: 'Enter the object names to select:', items: S.all('user').filter(x => x.parent && !d.members.includes(x.id)).map(x => ({ id: x.id, label: x.display, sub: x.sam + ' · ' + x.title })), onPick: ids => { d.members = d.members.concat(ids); m.draw(); } });
+      if (rem) rem.onclick = () => { if (selM) { d.members = d.members.filter(x => x !== selM); selM = null; m.draw(); } };
+    };
+    m.draw();
+  }
+
+  function computerProps(c) {
+    const d = { desc: c.desc, user: c.user || '' };
+    const m = tabbed(c.name + ' Properties', ['General', 'Operating System', 'Managed By'], null, tab => {
+      if (tab === 'General') return `<div class="frm"><label data-x="ad.obj.computer">Computer name (pre-Windows 2000):<input type="text" value="${h(c.name)}" disabled></label>
+        <label data-x="ad.c.dns">DNS name:<input type="text" value="${h(c.name.toLowerCase())}.${h(S.DOMAIN)}" disabled></label>
+        <label data-x="ad.c.dctype">DC Type:<input type="text" value="${c.parent === 'dc' ? 'Global Catalog' : 'Workstation or server'}" disabled></label>
+        ${field('Description:', 'desc', d.desc, 'ad.col.desc')}
+        <table class="attrs"><tr data-x="ad.a.lastlogon"><th>Last logon</th><td>${S.fmtDate(c.lastLogon)}</td></tr><tr data-x="ad.c.secure"><th>Secure channel</th><td>${c.trustBroken ? '⚠️ Broken — trust relationship failed' : 'Healthy'}</td></tr><tr data-x="ad.m.disable"><th>Account</th><td>${c.enabled ? 'Enabled' : 'Disabled'}</td></tr></table></div>`;
+      if (tab === 'Operating System') return `<div class="frm"><label data-x="ad.c.os">Name:<input type="text" value="${h(c.os)}" disabled></label><label data-x="ad.c.os">Version:<input type="text" value="${c.os.includes('11') ? '10.0 (22631)' : c.os.includes('2019') ? '10.0 (17763)' : '10.0 (20348)'}" disabled></label></div>`;
+      return `<div class="frm"><label data-x="ad.c.managed">Managed by / assigned user:<select data-f="user"><option value="">(nobody)</option>${S.all('user').filter(x => x.parent && S.inSyncScope(x)).map(x => `<option value="${x.id}" ${d.user === x.id ? 'selected' : ''}>${h(x.display)}</option>`).join('')}</select></label></div>`;
+    }, () => {
+      if (d.desc !== c.desc || (d.user || null) !== c.user) { c.desc = d.desc; c.user = d.user || null; S.did(`Updated computer ${c.name}`, '<p>The description and assigned user are documentation only — they do not change who can log on to the PC — but good descriptions save a lot of time when you need to find "Sophie\'s laptop" in a hurry.</p>'); }
+      S.commit();
+      return true;
+    });
+    m.onField = (f, v) => { d[f] = v; };
+    m.draw();
+  }
+
+  // ---------------------------------------------------------------------------
+  // New Object wizards
+  // ---------------------------------------------------------------------------
+  function newUser(parentId) {
+    const d = { first: '', last: '', full: '', sam: '', pw: '', pw2: '', must: true, cannot: false, never: false, disabled: false };
+    const touched = {};
+    let step = 1;
+    const m = S.modal({
+      title: 'New Object - User', width: 450, body: '',
+      buttons: [{ label: '< Back', onClick: () => { if (step > 1) { step--; draw(); } return false; } }, { label: 'Next >', primary: true, onClick: () => next() }, { label: 'Cancel' }]
+    });
+    const err = msg => { S.alert('Active Directory Domain Services', msg, null, '⛔'); return false; };
+    function draw() {
+      const head = `<p class="create-in" data-x="ad.nu.createin">📂 Create in: &nbsp; ${h(S.pathOf(parentId))}</p>`;
+      m.body.innerHTML = step === 1 ? `<div class="frm">${head}
+          <div class="row2"><label data-x="ad.f.name">First name:<input type="text" data-f="first" value="${h(d.first)}"></label><label data-x="ad.f.name">Last name:<input type="text" data-f="last" value="${h(d.last)}"></label></div>
+          <label data-x="ad.f.display">Full name:<input type="text" data-f="full" value="${h(d.full)}"></label>
+          <label data-x="ad.f.upn">User logon name:<span class="inline"><input type="text" data-f="sam" value="${h(d.sam)}"><input type="text" value="@${h(S.MAIL)}" disabled></span></label>
+          <label data-x="ad.f.sam">User logon name (pre-Windows 2000):<span class="inline"><input type="text" value="${S.NETBIOS}\\" disabled><input type="text" id="nuSam2" value="${h(d.sam)}" disabled></span></label>
+          <p class="simtip" data-x="ad.nu.naming">Brightwave naming standard: first initial + surname, all lower case — e.g. Sophie Martin = <b>smartin</b>.</p></div>`
+        : step === 2 ? `<div class="frm">${head}
+          <label data-x="ad.rp.new">Password:<input type="password" data-f="pw" value="${h(d.pw)}" autocomplete="off"></label>
+          <label data-x="ad.rp.new">Confirm password:<input type="password" data-f="pw2" value="${h(d.pw2)}" autocomplete="off"></label>
+          ${check('User must change password at next logon', 'must', d.must, 'ad.rp.must')}${check('User cannot change password', 'cannot', d.cannot, 'ad.f.cannot')}
+          ${check('Password never expires', 'never', d.never, 'ad.f.never')}${check('Account is disabled', 'disabled', d.disabled, 'ad.m.disable')}
+          <p class="simtip" data-x="ad.rp.policy">Password policy: 8+ characters, 3 of 4 character types, must not contain the logon name.</p></div>`
+          : `<div class="frm">${head}<p>When you click Finish, the following object will be created:</p>
+          <div class="summary" data-x="ad.nu.summary">Full name: ${h(d.full)}<br><br>User logon name: ${h(d.sam)}@${h(S.MAIL)}<br><br>${d.must ? 'The user must change the password at next logon.<br>' : ''}${d.cannot ? 'The user cannot change the password.<br>' : ''}${d.never ? 'The password never expires.<br>' : ''}${d.disabled ? 'The account is disabled.' : ''}</div></div>`;
+      m.$$('.modal-foot .btn')[1].textContent = step === 3 ? 'Finish' : 'Next >';
+      m.$$('.modal-foot .btn')[0].disabled = step === 1;
+      m.$$('[data-f]').forEach(inp => inp.oninput = inp.onchange = () => {
+        const f = inp.dataset.f;
+        d[f] = inp.type === 'checkbox' ? inp.checked : inp.value;
+        touched[f] = true;
+        // Auto-fill the full name and logon name the way the real wizard does
+        if ((f === 'first' || f === 'last')) {
+          if (!touched.full) { d.full = (d.first + ' ' + d.last).trim(); m.$('[data-f=full]').value = d.full; }
+          if (!touched.sam) { d.sam = ((d.first[0] || '') + d.last).toLowerCase().replace(/[^a-z0-9.-]/g, ''); m.$('[data-f=sam]').value = d.sam; }
+        }
+        const s2 = m.$('#nuSam2'); if (s2) s2.value = d.sam;
+      });
+      const first = m.$('input:not([disabled])'); if (first) first.focus();
+    }
+    function next() {
+      if (step === 1) {
+        d.sam = d.sam.trim(); d.full = d.full.trim();
+        if (!d.full || !d.sam) return err('Enter the full name and a user logon name before continuing.');
+        if (d.sam.length > 20 || /[\s"\/\\\[\]:;|=,+*?<>@]/.test(d.sam)) return err('The logon name can be at most 20 characters and cannot contain spaces or any of these characters: " / \\ [ ] : ; | = , + * ? &lt; &gt; @');
+        if (S.all('user').some(x => x.sam.toLowerCase() === d.sam.toLowerCase())) return err(`The user logon name you have chosen is already in use in this enterprise. Choose another logon name, and then try again.`);
+        if (S.state.objects.some(x => x.parent === parentId && S.nameOf(x).toLowerCase() === d.full.toLowerCase())) return err('An object with this name already exists in this container.');
+        step = 2; draw(); return false;
+      }
+      if (step === 2) {
+        if (d.pw !== d.pw2) return err('The passwords do not match.');
+        if (!S.pwOk(d.pw, d.sam)) { S.explain('ad.rp.policy', true); return err(`Windows cannot set the password for ${h(d.full)} because:<br><br>The password does not meet the password policy requirements. Check the minimum password length, password complexity and password history requirements.`); }
+        if (d.must && d.never) return err('You specified that the password should never expire. The user will not be required to change the password at next logon. Untick one of the two options.');
+        if (d.must && d.cannot) return err('You cannot select both "User must change password at next logon" and "User cannot change password" for the same user.');
+        step = 3; draw(); return false;
+      }
+      const u = {
+        id: S.uid('u'), type: 'user', first: d.first.trim(), last: d.last.trim(), display: d.full, sam: d.sam, parent: parentId, title: '', dept: '', manager: null, office: 'London HQ', phone: '', desc: '',
+        enabled: !d.disabled, locked: false, badPwd: 0, mustChange: d.must, cannotChange: d.cannot, pwdNeverExpires: d.never, pwdLastSet: d.must ? null : new Date().toISOString(), lastLogon: null, created: new Date().toISOString(), expires: null, pwdResets: 0,
+        cloudOnly: false, upn: null, licenses: [], mfa: 'not-registered', roles: [], aliases: [], forwardTo: null, autoReply: '', sessionsRevoked: null
+      };
+      S.state.objects.push(u);
+      ui.sel = parentId; ui.pick = u.id;
+      S.did(`Created user ${u.display}`, `<p>A new user object was written to <code>${h(S.pathOf(parentId))}</code> with logon name <code>${h(u.sam)}</code> and a brand-new SID.</p><p>A new account belongs only to <b>Domain Users</b>. It has no access to department shares, printers or VPN until you add it to the right <b>groups</b>, and no mailbox or Office apps until it has a Microsoft 365 <b>licence</b>.</p>${S.inSyncScope(u) ? '<p class="sync">🔄 This OU is synchronised, so the account now also appears in the Microsoft 365 admin center (unlicensed).</p>' : '<p class="sync">⚠️ This container is <b>not</b> synchronised to Microsoft 365. Staff accounts belong under Brightwave › Staff › (department), otherwise they never get a mailbox.</p>'}<p>Next: open the user\'s Properties to fill in job title, department and manager.</p>`);
+      S.commit();
+    }
+    draw();
+  }
+
+  function newGroup(parentId) {
+    S.modal({
+      title: 'New Object - Group', width: 430,
+      body: `<div class="frm"><p class="create-in" data-x="ad.nu.createin">📂 Create in: &nbsp; ${h(S.pathOf(parentId))}</p>
+        <label data-x="ad.obj.group">Group name:<input type="text" id="ngn"></label>
+        <label data-x="ad.col.desc">Description (what does it grant?):<input type="text" id="ngd"></label>
+        <div class="row2"><fieldset data-x="ad.g.scope"><legend>Group scope</legend><label class="ck"><input type="radio" name="gs" value="Domain local"> Domain local</label><label class="ck"><input type="radio" name="gs" value="Global" checked> Global</label><label class="ck"><input type="radio" name="gs" value="Universal"> Universal</label></fieldset>
+        <fieldset data-x="ad.g.type"><legend>Group type</legend><label class="ck"><input type="radio" name="gt" value="Security" checked> Security</label><label class="ck"><input type="radio" name="gt" value="Distribution"> Distribution</label></fieldset></div></div>`,
+      buttons: [{
+        label: 'OK', primary: true, onClick: m => {
+          const name = m.$('#ngn').value.trim();
+          if (!name) return false;
+          if (S.findGroup(name)) { S.alert('Active Directory Domain Services', 'A group with this name already exists. Group names must be unique in the domain.', null, '⛔'); return false; }
+          const g = { id: S.uid('g'), type: 'group', name, parent: parentId, desc: m.$('#ngd').value, members: [], scope: m.$('input[name=gs]:checked').value, gtype: m.$('input[name=gt]:checked').value };
+          S.state.objects.push(g); ui.sel = parentId; ui.pick = g.id;
+          S.did(`Created group ${name}`, `<p>An empty ${h(g.scope)} ${h(g.gtype)} group. A group does nothing by itself: an admin still has to grant the <b>group</b> permission on a folder, printer or app, and then add people to it.</p><p>Always fill in the description — in six months nobody remembers what "Group-7" was for.</p>`);
+          S.commit();
+        }
+      }, { label: 'Cancel' }]
+    });
+  }
+
+  function newOU(parentId) {
+    S.modal({
+      title: 'New Object - Organizational Unit', width: 400,
+      body: `<div class="frm"><p class="create-in" data-x="ad.nu.createin">📂 Create in: &nbsp; ${h(S.pathOf(parentId))}</p><label data-x="ad.ou">Name:<input type="text" id="non"></label>
+        <label class="ck" data-x="ad.protect"><input type="checkbox" id="nop" checked> Protect container from accidental deletion</label></div>`,
+      buttons: [{
+        label: 'OK', primary: true, onClick: m => {
+          const name = m.$('#non').value.trim();
+          if (!name) return false;
+          if (kids(parentId).some(c => c.name.toLowerCase() === name.toLowerCase())) { S.alert('Active Directory Domain Services', 'An OU with this name already exists here.', null, '⛔'); return false; }
+          const c = { id: S.uid('ou'), name, kind: 'ou', parent: parentId, protected: m.$('#nop').checked };
+          S.state.containers.push(c); ui.open[parentId] = 1; ui.sel = c.id; ui.pick = null;
+          S.did(`Created OU ${name}`, '<p>An Organizational Unit is a folder for directory objects. Its two real purposes are: <b>linking Group Policy</b> to everything inside it, and <b>delegating</b> admin rights (for example letting the helpdesk reset passwords only in the Staff OU).</p><p>OUs do <b>not</b> grant access to anything — that is what groups are for.</p>');
+          S.commit();
+        }
+      }, { label: 'Cancel' }]
+    });
+  }
+
+  // Let other parts of the simulator jump straight to an object in the console.
+  S.adShow = function (id) {
+    const o = S.obj(id); if (!o || !o.parent) return;
+    ui.sel = o.parent; ui.pick = id;
+    for (let c = S.container(o.parent); c; c = S.container(c.parent)) ui.open[c.id] = 1;
+    S.go('ad');
+  };
+})();

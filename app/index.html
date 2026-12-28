@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Support Simulator</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Top bar: who you are, the ticket you are working on, your rank and XP -->
+<header id="top">
+  <div class="brand" data-x="shell.brand"><span class="brand-ico">🛠</span> IT Support Simulator</div>
+  <div class="co" data-x="shell.company">Brightwave Logistics <span>· signed in as <b>Alex Morgan</b>, IT Support Specialist</span></div>
+  <div id="active-ticket"></div>
+  <div id="xp" data-x="shell.xp"></div>
+  <button id="btn-update" class="top-btn" data-x="shell.update">⬆ Update <span id="app-version"></span></button>
+  <button id="btn-reset" class="top-btn" data-x="shell.reset">↺ Reset simulation</button>
+</header>
+
+<!-- Left rail: the tools on your "work PC" -->
+<nav id="rail">
+  <button data-view="home" data-x="rail.home"><i>🏠</i><span>Dashboard</span></button>
+  <button data-view="tickets" data-x="rail.tickets"><i>🎫</i><span>Service Desk</span><b id="badge-tickets"></b></button>
+  <button data-view="ad" data-x="rail.ad"><i>🗂️</i><span>Active Directory</span></button>
+  <button data-view="m365" data-x="rail.m365"><i>☁️</i><span>Microsoft 365</span></button>
+  <button data-view="term" data-x="rail.term"><i>⌨️</i><span>Terminal</span></button>
+  <button data-view="kb" data-x="rail.kb"><i>📚</i><span>Knowledge Base</span></button>
+</nav>
+
+<!-- The simulated tool you currently have open -->
+<main id="stage"></main>
+
+<!-- Coach: explains whatever you point at or click, and what your last action really did -->
+<aside id="coach">
+  <div class="coach-head">
+    <span>🎓 Coach</span>
+    <button id="coach-pin" data-x="coach.pin" title="Pin: stop the explanation changing when you move the mouse">📌 Pin</button>
+  </div>
+  <div id="coach-explain"></div>
+  <div class="coach-sub">What just happened <span>(behind the scenes)</span></div>
+  <div id="coach-log"></div>
+</aside>
+
+<!-- Dialogs, right-click menus and toasts are drawn here, above everything else -->
+<div id="layer"></div>
+<div id="toasts"></div>
+
+<script src="js/data.js"></script>
+<script src="js/explain.js"></script>
+<script src="js/app.js"></script>
+<script src="js/ad.js"></script>
+<script src="js/m365.js"></script>
+<script src="js/terminal.js"></script>
+<script src="js/tickets.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+Create a desktop app where IT Support Specilaist stuff simulations can be run , the whole software is made replicated but in simulation so the person knows and can learn how the real company works
+
+For now add Active directory simulation and Microsoft 365 too
+Each things should be explained with comments and the user can click and move around in the software and the system explains in details 
+

@@ -1,0 +1,4 @@
+# Downloaded dependencies (restored with: npm install)
+node_modules/
+# Build output (created with: npm run release) — published as GitHub release files instead
+dist/

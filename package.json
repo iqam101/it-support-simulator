@@ -1,0 +1,20 @@
+{
+  "name": "it-support-simulator",
+  "productName": "IT Support Simulator",
+  "version": "1.1.0",
+  "minShell": "1.1.0",
+  "description": "A hands-on training simulator for IT Support Specialists: Active Directory and Microsoft 365 administration in a safe, fictional company.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "serve": "node tools/serve.js",
+    "check": "node tools/check-keys.js",
+    "bundle": "node tools/release.js --bundle-only",
+    "release": "node tools/release.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^33.2.0"
+  }
+}
