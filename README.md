@@ -10,6 +10,13 @@ Nothing connects to a real network, so nothing can be broken.
 double-click **IT Support Simulator.exe**. To put it on another PC, copy that whole folder
 (or unzip `dist/IT Support Simulator (Windows).zip` there) — the .exe needs the files beside it.
 
+**Install it for your Windows user** (copies the built app to your Programs folder, adds Desktop
+and Start Menu shortcuts, and opens it — no admin rights needed):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\install.ps1
+```
+
 **From source (for development):** double-click **Start Simulator.bat**, or run:
 
 ```
