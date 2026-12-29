@@ -155,27 +155,47 @@ note instead).
 ## CorporateCraft (mini game)
 
 For a break between tickets: **CorporateCraft** is on the desktop and in the Start menu under
-*Games*. It is a small block-building game of its own, set in an empty office unit that
-Brightwave has rented.
+*Games*. It is a block-building game of its own in which you craft a company and its network.
 
 1. **Break** what the last tenant left behind (crates, scrap, old electronics) to collect materials.
-2. **Make** walls, desks and IT equipment from them at the workbench.
-3. **Build** the branch office block by block on an 18 x 18 floor, up to six blocks high.
+2. **Make** walls, desks and network equipment from them at the workbench. A supplier sells
+   materials for the money a working day earns.
+3. **Build** offices block by block, cable the desks to switches, link buildings with fibre and
+   connect the company to the Internet through a router and a firewall.
+4. **Simulate.** The *network tester* shows what any device reaches and which way its traffic
+   goes. *Run a day* sends the traffic through your network and throws incidents at it: a power
+   cut, an attack from the Internet, a cut fibre, a hot afternoon, a failed switch. The report
+   gives the uptime and says what would have prevented each loss.
+5. **Support.** Users call with PC problems (a stale DNS record, a stopped print spooler, a
+   runaway process, a full disk, a missing mapped drive). Test their desk, press *Remote in*, find
+   the fault at the command prompt (`ipconfig`, `ping`, `nslookup`, `tasklist`, `sc query`,
+   `net use`…), fix it and type `logoff`.
 
-Six work orders give the building a purpose: clear the site, seat the team, build and fit out a
-server room, run the cabling and cover the office with Wi-Fi. The game checks them by itself and
-each pays XP once. *Cable view* shows what is on the network, and the Coach explains what every
-piece of equipment is for in a real office. *Free build* gives unlimited blocks (no XP).
+**Templates** (*New site*):
+
+| Template | What you build |
+|---|---|
+| Empty unit | One office: seats, server room, cabling, Wi-Fi, Internet through router and firewall |
+| Business park | An office and a warehouse: access switches, a core switch, fibre between the buildings and a second route |
+| Head office and branch | Two sites across a public road: an Internet line each, joined by a tunnel between the firewalls |
+| Finished campus | A complete working company to explore, test and take apart (free build, no XP) |
+
+Work orders give the site a purpose. The game checks them by itself and each pays XP once.
+*Cable view* shows what is on the network, and the Coach explains what every device is for in a
+real company. *Free build* gives unlimited blocks (no XP).
 
 | Control | What it does |
 |---|---|
-| Left click | Use what is selected: place a block, or break with the hammer |
+| Left click | Use what is selected: place a block, break with the hammer, test with the tester |
 | Right click | Break or pick up |
-| `1`–`9`, `0`, mouse wheel | Choose from the bar |
+| `1`–`9`, `0` | Choose from the bar (Shift + wheel steps through it) |
+| Mouse wheel, `+` `-` `F` | Zoom, and fit the whole site |
+| Arrow keys, `W` `A` `S` `D`, wheel-drag | Move the map when zoomed in |
 | `Q` / `E` | Turn the view |
 | `X` | Cable view |
 
-The building is saved separately from the simulation, so *Reset* does not flatten it.
+The site is saved separately from the simulation, so *Reset* does not flatten it. A site from
+version 1.4.0 is kept and becomes an *Empty unit*.
 
 ## How the code is organised
 
