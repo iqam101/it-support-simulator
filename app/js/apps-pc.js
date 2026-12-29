@@ -52,7 +52,9 @@
   const PRINTERS = [['Floor1-Mono', 'HP LaserJet M507 — Floor 1 print room'], ['Floor2-Colour', 'Canon iR-ADV C3826 — Floor 2']];
   const RANK = { P: 0, R: 1, M: 2, F: 3 };
   const FS = '\\\\BW-FS01';
-  const FX = { path: 'pc', back: [], fwd: [], sel: null, edit: false, q: '', host: null };
+  S.fsShares = SHARES;                                   // server-core.js adds the shares you create on the file server, and knows which ones you stopped sharing
+  const live = n => !S.shareLive || S.shareLive(n);
+  const FX ={ path: 'pc', back: [], fwd: [], sel: null, edit: false, q: '', host: null };
   const EXT = { xlsx: 'Microsoft Excel Worksheet', docx: 'Microsoft Word Document', dotx: 'Microsoft Word Template', pdf: 'PDF Document', ps1: 'Windows PowerShell Script', msi: 'Windows Installer Package', msix: 'MSIX Package', exe: 'Application', txt: 'Text Document', url: 'Internet Shortcut', spl: 'SPL File', shd: 'SHD File' };
   const typeOf = n => { const e = (/\.([a-z0-9]+)$/i.exec(n) || [])[1]; return e ? (EXT[e.toLowerCase()] || e.toUpperCase() + ' File') : 'File'; };
   const sizeTxt = kb => kb >= 1048576 ? (kb / 1048576).toFixed(1) + ' GB' : kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB';
@@ -115,7 +117,7 @@
     if (!server) return { kind: 'missing' };
     if (segs.length === 1) return { kind: 'server', server };
     if (server.name !== 'BW-FS01') return { kind: 'missing' };
-    const share = Object.keys(SHARES).concat('Home$').find(n => n.toLowerCase() === segs[1].toLowerCase());
+    const share = Object.keys(SHARES).concat('Home$').find(n => n.toLowerCase() === segs[1].toLowerCase() && live(n));
     if (!share) return { kind: 'missing' };
     const rest = segs.slice(2), acc = shareAccess(share, u, rest[0]), unc = FS + '\\' + share + rest.map(s => '\\' + s).join('');
     if (!acc) return { kind: 'denied', share, unc, rest };
@@ -146,7 +148,7 @@
     }
     if (r.kind === 'server') {
       const n = r.server.name;
-      if (n === 'BW-FS01') return Object.keys(SHARES).filter(k => !k.endsWith('$')).map(k => ({ name: k, share: true, note: SHARES[k].note, path: FS + '\\' + k }));
+      if (n === 'BW-FS01') return Object.keys(SHARES).filter(k => !k.endsWith('$') && live(k)).map(k => ({ name: k, share: true, note: SHARES[k].note, path: FS + '\\' + k }));
       if (n === 'BW-PRINT01') return PRINTERS.map(p => ({ name: p[0], printer: true, note: p[1], path: '\\\\BW-PRINT01\\' + p[0] }));
       if (r.server.parent === 'dc') return ['NETLOGON', 'SYSVOL'].map(k => ({ name: k, share: true, sys: true, note: 'Logon scripts and Group Policy files', path: '\\\\' + n + '\\' + k }));
       return [];
@@ -554,7 +556,7 @@
     wurestart() {
       const c = S.host('settings'), p = S.pcx(c.id), v = S.hostVia('settings');
       S.confirm('Restart', `Restart <b>${h(c.name)}</b> now to finish installing updates?${v ? ' The user will lose anything that is not saved.' : ' Every window on your PC will close.'}`, () => {
-        p.restart = false; p.killed = [];
+        p.restart = false; p.killed = []; if (S.sysOnRestart) S.sysOnRestart(c);   // a waiting System Configuration choice takes effect now
         S.did(`Restarted ${c.name}`, '<p>The updates finished installing during the restart, and Windows started clean: every program closed, memory cleared, Group Policy re-applied.</p><p>On Windows 10 and 11 a <b>shut down</b> is not a full restart (Fast Startup saves the system state to disk), which is why "I turn it off every night" PCs can still show an up time of weeks.</p>');
         S.commit(); if (!v) S.restartPC(); else S.toast(`<b>${h(c.name)}</b> restarted and is back online.`, 'ok', 'Windows Update');
       }, 'fluent');

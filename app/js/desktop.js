@@ -49,11 +49,35 @@
     // Server consoles (second line)
     gpmc: { name: 'Group Policy Management', icon: 'gpmc', x: 'rail.gpmc', keys: 'gpmc.msc gpo policies', size: [1020, 620], group: 'Server consoles', desk: false },
     dns: { name: 'DNS', icon: 'dns', x: 'rail.dns', keys: 'dnsmgmt.msc dns manager records zones', size: [920, 560], group: 'Server consoles', desk: false },
-    dhcp: { name: 'DHCP', icon: 'dhcp', x: 'rail.dhcp', keys: 'dhcpmgmt.msc scopes leases reservations ip addresses', size: [920, 560], group: 'Server consoles', desk: false }
+    dhcp: { name: 'DHCP', icon: 'dhcp', x: 'rail.dhcp', keys: 'dhcpmgmt.msc scopes leases reservations ip addresses', size: [920, 560], group: 'Server consoles', desk: false },
+    dssite: { name: 'Active Directory Sites and Services', icon: 'dssite', x: 'rail.dssite', keys: 'dssite.msc replication sites subnets global catalog', size: [960, 580], group: 'Server consoles', desk: false },
+    domain: { name: 'Active Directory Domains and Trusts', icon: 'domain', x: 'rail.domain', keys: 'domain.msc trusts functional level upn suffix fsmo', size: [860, 520], group: 'Server consoles', desk: false },
+    adac: { name: 'Active Directory Administrative Center', icon: 'adac', x: 'rail.adac', keys: 'dsac.exe recycle bin fine-grained password policy powershell history', size: [1100, 660], group: 'Server consoles', desk: false },
+    adsi: { name: 'ADSI Edit', icon: 'adsi', x: 'rail.adsi', keys: 'adsiedit.msc attributes ldap distinguished name', size: [980, 600], group: 'Server consoles', desk: false },
+    // Windows Server 2022: signing in to a server, Server Manager, and the consoles on its Tools menu.
+    // On your own PC they show your PC (or connect to a server); inside a Remote Desktop session they show that server.
+    mstsc: { name: 'Remote Desktop Connection', icon: 'mstsc', x: 'rail.mstsc', keys: 'mstsc rdp remote desktop server sign in log on', pin: true, size: [1180, 720], group: 'Windows Server' },
+    srvmgr: { name: 'Server Manager', icon: 'srvmgr', x: 'rail.srvmgr', keys: 'servermanager roles features dashboard local server all servers add roles', size: [1160, 700], group: 'Windows Server' },
+    compmgmt: { name: 'Computer Management', icon: 'compmgmt', x: 'rail.compmgmt', keys: 'compmgmt.msc shared folders sessions open files local users disk management', size: [1040, 620], group: 'Windows Server', desk: false },
+    diskmgmt: { name: 'Disk Management', icon: 'diskmgmt', x: 'rail.diskmgmt', keys: 'diskmgmt.msc volumes partitions extend shrink initialise disk drive letter', size: [1000, 620], group: 'Windows Server', desk: false },
+    fsrm: { name: 'File Server Resource Manager', icon: 'fsrm', x: 'rail.fsrm', keys: 'fsrm.msc quotas file screens storage reports', size: [1040, 620], group: 'Windows Server', desk: false },
+    wbadmin: { name: 'Windows Server Backup', icon: 'wbadmin', x: 'rail.wbadmin', keys: 'wbadmin.msc backup restore recover schedule', size: [1040, 620], group: 'Windows Server', desk: false },
+    printmgmt: { name: 'Print Management', icon: 'printmgmt', x: 'rail.printmgmt', keys: 'printmanagement.msc print server printers drivers ports queue deploy', size: [1040, 620], group: 'Windows Server', desk: false },
+    iis: { name: 'Internet Information Services (IIS) Manager', icon: 'iis', x: 'rail.iis', keys: 'inetmgr web server sites application pools bindings certificates intranet', size: [1100, 660], group: 'Windows Server', desk: false },
+    secpol: { name: 'Local Security Policy', icon: 'secpol', x: 'rail.secpol', keys: 'secpol.msc password policy audit user rights security options', size: [1000, 600], group: 'Windows Server', desk: false },
+    wfas: { name: 'Windows Defender Firewall with Advanced Security', icon: 'wfas', x: 'rail.wfas', keys: 'wf.msc inbound outbound rules ports firewall', size: [1100, 640], group: 'Windows Server', desk: false },
+    lusrmgr: { name: 'Local Users and Groups', icon: 'lusrmgr', x: 'rail.lusrmgr', keys: 'lusrmgr.msc local administrator accounts groups', size: [900, 560], group: 'Windows Server', desk: false },
+    certlm: { name: 'Certificates - Local Computer', icon: 'certlm', x: 'rail.certlm', keys: 'certlm.msc certmgr.msc certificates personal trusted root expiry', size: [980, 580], group: 'Windows Server', desk: false },
+    taskschd: { name: 'Task Scheduler', icon: 'taskschd', x: 'rail.taskschd', keys: 'taskschd.msc scheduled tasks triggers actions history', size: [1080, 640], group: 'Windows Server', desk: false },
+    perfmon: { name: 'Performance Monitor', icon: 'perfmon', x: 'rail.perfmon', keys: 'perfmon.msc counters data collector sets cpu memory disk', size: [1040, 620], group: 'Windows Server', desk: false },
+    resmon: { name: 'Resource Monitor', icon: 'resmon', x: 'rail.resmon', keys: 'resmon cpu memory disk network handles processes', size: [1040, 640], group: 'Windows Server', desk: false },
+    regedit: { name: 'Registry Editor', icon: 'regedit', x: 'rail.regedit', keys: 'regedit registry hklm hkcu keys values', size: [980, 600], group: 'Windows Server', desk: false },
+    msconfig: { name: 'System Configuration', icon: 'msconfig', x: 'rail.msconfig', keys: 'msconfig boot safe mode startup services', size: [600, 440], group: 'Windows Server', desk: false },
+    msinfo: { name: 'System Information', icon: 'msinfo', x: 'rail.msinfo', keys: 'msinfo32 hardware system summary bios components', size: [960, 600], group: 'Windows Server', desk: false }
   };
   const ALL = Object.keys(S.APPS);
   const have = () => ALL.filter(v => S.views[v]);        // the programs that are actually installed
-  const GROUPS = ['Everyday', 'This PC', 'Cloud admin portals', 'Server consoles'];
+  const GROUPS = ['Everyday', 'This PC', 'Cloud admin portals', 'Server consoles', 'Windows Server'];
   const ico = (v, size) => S.app(S.APPS[v].icon, size);
 
   // ---------------------------------------------------------------------------
@@ -329,6 +353,7 @@
   // Restart: every program closes and you come back to a clean desktop.
   function restart() {
     closeStart();
+    if (S.sysOnRestart && S.obj(S.MYPC)) S.sysOnRestart(S.obj(S.MYPC));   // a System Configuration choice waiting for this restart
     const keep = D.noCheat;
     D.z.slice().forEach(v => S.closeWin(v));
     D.noCheat = keep;

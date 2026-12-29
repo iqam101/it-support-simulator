@@ -84,10 +84,10 @@
   S.remoteBar = function (app) {
     const via = S.hostVia(app), c = S.host(app), u = S.obj(c.user);
     if (!via) return '';
-    const txt = { qa: 'Quick Assist — you are controlling', desk: 'At the desk — you are sitting at', mmc: 'Connected to' }[via];
-    return `<div class="rbar ${via}" data-x="${via === 'qa' ? 'qa.bar' : via === 'desk' ? 'qa.desk' : 'shell.remote'}">${S.app(via === 'mmc' ? 'devmgmt' : 'qa', 16)}<span>${txt} <b>${h(c.name)}</b>${u ? ' (' + h(u.display) + '’s PC)' : ''}</span></div>`;
+    const txt = { qa: 'Quick Assist — you are controlling', desk: 'At the desk — you are sitting at', mmc: 'Connected to', rdp: 'Remote Desktop — this window is running on' }[via];
+    return `<div class="rbar ${via}" data-x="${via === 'qa' ? 'qa.bar' : via === 'desk' ? 'qa.desk' : via === 'rdp' ? 'rdp.bar' : 'shell.remote'}">${S.app(via === 'mmc' ? 'devmgmt' : via === 'rdp' ? 'mstsc' : 'qa', 16)}<span>${txt} <b>${h(c.name)}</b>${u ? ' (' + h(u.display) + '’s PC)' : via === 'rdp' ? ' (' + h(c.ip) + ')' : ''}</span></div>`;
   };
-  // Is this tool being used hands-on (at the keyboard or through Quick Assist), not just connected over the network?
+  // Is this tool being used hands-on (at the keyboard, through Quick Assist or in a Remote Desktop session), not just connected over the network?
   S.handsOn = app => S.hostVia(app) !== 'mmc';
 
   // ---------------------------------------------------------------------------
@@ -97,6 +97,12 @@
   const RUN = [
     [/^dsa\.msc$/, 'ad'], [/^gpmc\.msc$/, 'gpmc'], [/^dnsmgmt\.msc$/, 'dns'], [/^dhcpmgmt\.msc$/, 'dhcp'],
     [/^services\.msc$/, 'services'], [/^eventvwr(\.msc|\.exe)?$/, 'eventvwr'], [/^devmgmt\.msc$/, 'devmgmt'], [/^taskmgr(\.exe)?$/, 'taskmgr'],
+    // Windows Server: Remote Desktop, Server Manager and the consoles on its Tools menu (apps-srv*.js)
+    [/^mstsc(\.exe)?( .*)?$/, 'mstsc'], [/^servermanager(\.exe)?$/, 'srvmgr'],
+    [/^compmgmt\.msc$/, 'compmgmt'], [/^diskmgmt\.msc$/, 'diskmgmt'], [/^fsrm\.msc$/, 'fsrm'], [/^wbadmin\.msc$/, 'wbadmin'], [/^printmanagement\.msc$/, 'printmgmt'],
+    [/^secpol\.msc$/, 'secpol'], [/^wf\.msc$/, 'wfas'], [/^lusrmgr\.msc$/, 'lusrmgr'], [/^(certlm|certmgr)\.msc$/, 'certlm'],
+    [/^taskschd\.msc$/, 'taskschd'], [/^perfmon(\.msc|\.exe)?$/, 'perfmon'], [/^(resmon|perfmon \/res)(\.exe)?$/, 'resmon'], [/^regedit(\.exe)?$/, 'regedit'], [/^msconfig(\.exe)?$/, 'msconfig'], [/^msinfo32(\.exe)?$/, 'msinfo'],
+    [/^dssite\.msc$/, 'dssite'], [/^domain\.msc$/, 'domain'], [/^dsac(\.exe)?$/, 'adac'], [/^adsiedit\.msc$/, 'adsi'], [/^inetmgr(\.exe)?$/, 'iis'],
     // "control", "control printers" and every *.cpl name open the Control Panel (on the page that name stands for)
     [/^control(\.exe)?( .+)?$|^control panel$|^[a-z]+\.cpl$|^(wf|certmgr|lusrmgr|compmgmt)\.msc$|^(netplwiz|msinfo32|optionalfeatures|systempropertiesadvanced|sndvol)(\.exe)?$/, 'cpl'],
     [/^explorer(\.exe)?$|^\\\\/, 'explorer'], [/^ms-settings:/, 'settings'],
@@ -108,11 +114,20 @@
   ];
   S.appFor = function (text) {
     const t = String(text || '').trim().toLowerCase().replace(/^start\s+/, '').replace(/^https?:\/\//, '').replace(/^"|"$/g, '');
-    const hit = t && RUN.find(r => r[0].test(t));
+    const hit = t && (RUN.find(r => r[0].test(t) && S.views[r[1]]) || RUN.find(r => r[0].test(t)));   // the first program of that name that is installed
     if (hit && hit[1] === 'cpl' && !S.views.cpl && /^control|ncpa|appwiz/.test(t)) return S.views.settings ? 'settings' : null;
     if (hit && hit[1] === 'cpl') S.cplWant = t;        // the Control Panel reads this to open the right applet (apps-cpl.js)
     return hit && S.views[hit[1]] ? hit[1] : null;
   };
   S.PC_TOOLS = ['explorer', 'settings', 'cpl', 'taskmgr', 'services', 'eventvwr', 'devmgmt'];   // tools that look at one PC
   S.RSAT = ['ad', 'gpmc', 'dns', 'dhcp'];                                                // only installed on the IT workstation
+
+  // Double-click on a row that redraws itself when selected: the first click replaces the row, so the
+  // browser sends "dblclick" to an element that is no longer on the page and the window never hears it.
+  // When that happens, pass the double-click on to whatever is under the pointer now.
+  document.addEventListener('click', e => {
+    if (e.detail !== 2 || !e.isTrusted || e.target.isConnected) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (el) el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window, detail: 2, clientX: e.clientX, clientY: e.clientY }));
+  });
 })();

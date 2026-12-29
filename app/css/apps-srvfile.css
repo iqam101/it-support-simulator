@@ -1,0 +1,158 @@
+/* =============================================================================
+   apps-srvfile.css — Computer Management, Disk Management, File Server Resource
+   Manager, Windows Server Backup and Print Management (apps-srvfile.js).
+   They reuse the .mmc console frame from style.css; this file adds the Actions
+   pane, the disk map, the wizard pages and the small pieces their dialogs need.
+   ============================================================================= */
+
+/* ---- the console frame: optional Actions pane, optional tree ---------------- */
+.sf-mmc .mmc-main.sf-notree { grid-template-columns: 1fr; }
+.sf-mmc .mmc-main.sf-acts { grid-template-columns: 250px 1fr 210px; }
+.sf-mmc .mmc-main { grid-template-rows: minmax(0, 1fr); }
+.sf-mmc .mmc-main > * { min-width: 0; min-height: 0; }
+.sf-mmc .mmc-main > .mmc-list, .sf-mmc .mmc-main > .wb, .sf-mmc .mmc-main > .sf-blocked, .sf-mmc .mmc-main > .sf-link { overflow: auto; }
+.sf-actions { border-left: 4px solid #f0f0f0; overflow: auto; background: #fff; padding-bottom: 8px; user-select: none; }
+.sf-ah { background: #dfe6ee; color: #1e3a5c; font-weight: 600; padding: 4px 8px; margin-bottom: 2px; border-bottom: 1px solid #c3cedb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-ah:not(:first-child) { margin-top: 8px; }
+.sf-ai { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; padding: 3px 8px 3px 22px; font-size: 12px; color: #1a1a1a; cursor: default; }
+.sf-ai:hover:not(:disabled) { background: #e5f3ff; border-color: #cce8ff; }
+.sf-ai:disabled { color: #9a9a9a; }
+
+/* a page shown instead of the console (not installed, server down …) and the "opens in its own window" page */
+.sf-blocked, .sf-link { display: flex; gap: 16px; align-items: flex-start; padding: 26px 28px; background: #fff; }
+.sf-blocked h3, .sf-link h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; color: #1e3a5c; }
+.sf-blocked p, .sf-link p { margin: 0 0 9px; max-width: 620px; line-height: 1.45; }
+.sf-blocked code, .sf-link code, .sf-wz code, .sf-rep code { background: #f3f3f3; border: 1px solid #e2e2e2; padding: 0 4px; font-family: Consolas, monospace; font-size: 11.5px; }
+.sf-blocked-i svg { display: block; }
+.sf-link-i { width: 40px; height: 40px; display: grid; place-items: center; background: #f3f6fa; border: 1px solid #dbe3ec; flex: none; }
+.sf-link-i svg { width: 24px; height: 24px; }
+.sf-btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+.sf-lnk { background: none; border: 0; padding: 0; color: #0066cc; cursor: pointer; font-size: 12px; text-align: left; }
+.sf-lnk:hover { text-decoration: underline; }
+.sf-warn { color: #b42318; }
+
+/* ---- pieces used inside dialogs --------------------------------------------- */
+.sf-kv { border-collapse: collapse; margin: 2px 0 8px; }
+.sf-kv th { text-align: left; font-weight: 400; color: #444; padding: 2px 14px 2px 0; vertical-align: top; white-space: nowrap; }
+.sf-kv td { padding: 2px 0; }
+.sf-ind { margin: 0 0 6px 22px; }
+.sf-box { background: #fff; border: 1px solid #a0a0a0; padding: 5px 8px; margin: 3px 0 8px; min-height: 26px; max-height: 190px; overflow: auto; }
+.sf-box .ck { margin-bottom: 3px; }
+.sf-sum { line-height: 1.55; font-family: 'Segoe UI', sans-serif; max-height: 210px; }
+.sf-checks { max-height: 150px; }
+.sf-pick { display: flex; align-items: center; gap: 6px; background: #cce8ff; }
+.sf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.sf-two select[size] { height: 150px; }
+.sf-num { display: inline-block !important; width: 64px !important; margin: 0 0 0 6px !important; }
+.sf-dim { opacity: .55; }
+.sf-x { min-width: 0; padding: 0 6px; line-height: 18px; }
+.sf-grid { border: 1px solid #a0a0a0; background: #fff; max-height: 180px; overflow: auto; margin: 3px 0 8px; }
+.sf-grid table { width: 100%; border-collapse: collapse; }
+.sf-grid th { position: sticky; top: 0; background: #f5f5f5; text-align: left; font-weight: 400; color: #4c607a; padding: 3px 8px; border-bottom: 1px solid #dcdcdc; border-right: 1px solid #e8e8e8; white-space: nowrap; }
+.sf-grid td { padding: 3px 8px; border-bottom: 1px solid #f1f1f1; vertical-align: top; }
+.sf-grid tr.sel td { background: #cce8ff; }
+.sf-grid .ck { margin: 0; }
+.sf-acl { padding: 3px; }
+.sf-aclrow { display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
+.sf-aclrow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-aclrow em { font-style: normal; color: #555; white-space: nowrap; }
+.sf-aclrow select { display: inline-block !important; width: 110px !important; margin: 0 !important; }
+.sf-pr div, .sf-copies div { padding: 2px 5px; cursor: default; display: flex; align-items: center; gap: 6px; user-select: none; }
+.sf-pr div:hover, .sf-copies div:hover { background: #e5f3ff; }
+.sf-pr div.sel, .sf-copies div.sel { background: #cce8ff; }
+.sf-copies { height: 96px; }
+.sf-perm { width: 100%; border-collapse: collapse; border: 1px solid #a0a0a0; background: #fff; }
+.sf-perm th { text-align: left; font-weight: 400; padding: 3px 8px; border-bottom: 1px solid #dcdcdc; }
+.sf-perm td { padding: 2px 8px; } .sf-perm td:not(:first-child), .sf-perm th:not(:first-child) { text-align: center; width: 54px; }
+.sf-prop-h { display: flex; align-items: center; gap: 10px; padding-bottom: 9px; margin-bottom: 9px; border-bottom: 1px solid #d0d0d0; }
+.sf-prop-h svg { width: 28px; height: 28px; flex: none; }
+.sf-prop-h input[type=text] { margin: 0 !important; }
+.sf-props fieldset p { margin: 3px 0 6px; }
+.sf-use { border-collapse: collapse; margin: 4px 0; width: 100%; }
+.sf-use td { padding: 2px 10px 2px 0; } .sf-use td:nth-child(2) { text-align: right; color: #444; } .sf-use td:last-child { text-align: right; width: 84px; }
+.sf-use tr.tot td { border-top: 1px solid #c8c8c8; padding-top: 4px; }
+.sf-use i { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 6px; border: 1px solid #555; }
+.sf-use i.used { background: #2a5fd0; } .sf-use i.free { background: #c63fc6; }
+.sf-pie { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
+.sf-pie span { flex: 1; text-align: center; color: #444; }
+.sf-bar { display: inline-block; width: 70px; height: 9px; border: 1px solid #9aa7b5; background: #fff; vertical-align: -1px; margin-right: 6px; }
+.sf-bar i { display: block; height: 100%; background: #26a0da; }
+.sf-bar.warn i { background: #e0a526; } .sf-bar.full i { background: #d13438; }
+.sf-prog { height: 16px; border: 1px solid #9a9a9a; background: #e6e6e6; margin: 8px 0 10px; }
+.sf-prog i { display: block; height: 100%; background: #06b025; transition: width .4s; }
+.sf-prog.err i { background: #d13438; }
+
+/* ---- wizards (classic Windows "Wizard97" pages) ------------------------------ */
+.modal.sf-wizard .modal-body { padding: 0; background: #f0f0f0; }
+.modal.sf-wizard .modal-foot { border-top: 1px solid #dcdcdc; }
+.sf-wz { display: flex; flex-direction: column; min-height: 330px; }
+.sf-wz-head { background: #fff; border-bottom: 1px solid #d0d0d0; padding: 10px 18px 11px; min-height: 54px; }
+.sf-wz-head b { display: block; font-size: 12.5px; }
+.sf-wz-head span { display: block; margin: 3px 0 0 14px; color: #333; }
+.sf-wz-body { padding: 14px 22px 10px; flex: 1; }
+.sf-wz-body p { margin: 0 0 9px; line-height: 1.4; }
+.sf-wz-body ul { margin: 0 0 9px 18px; padding: 0; }
+.sf-wz-body .ck { align-items: flex-start; }
+.sf-wz-body .muted { font-size: 11.5px; }
+
+/* ---- Disk Management ---------------------------------------------------------- */
+.dk { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: #fff; }
+.dk-top { flex: 0 0 38%; border-bottom: 4px solid #f0f0f0; min-height: 70px; }
+.dk-top tr[data-dk]:hover { background: #e5f3ff; }
+.dk-top tr.low td:nth-child(7), .dk-top tr.low td:nth-child(8) { color: #b42318; font-weight: 600; }
+.dk-top td:last-child { white-space: nowrap; color: inherit; }
+.dk-map { flex: 1; overflow: auto; padding: 6px 6px 2px; background: #fff; min-height: 0; }
+.dk-disk { display: flex; gap: 3px; margin-bottom: 6px; min-height: 76px; }
+.dk-hd { flex: 0 0 104px; background: #f0f0f0; border: 1px solid #a0a0a0; padding: 5px 6px; display: flex; flex-direction: column; gap: 1px; font-size: 11.5px; cursor: default; user-select: none; }
+.dk-hd b { display: flex; align-items: center; gap: 4px; }
+.dk-hd.sel { background: #cce8ff; border-color: #0078d7; }
+.dk-hd .warn { color: #b42318; }
+.dk-parts { flex: 1; display: flex; gap: 3px; min-width: 0; }
+.dk-part { min-width: 0; border: 1px solid #8a8a8a; background: #fff; padding: 4px 6px 3px; font-size: 11.5px; overflow: hidden; cursor: default; user-select: none; display: flex; flex-direction: column; gap: 1px; position: relative; }
+.dk-part::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 12px; }
+.dk-part b, .dk-part span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+.dk-part b { margin-top: 13px; }
+.dk-part.pp::before { background: #1f3b8f; }
+.dk-part.un::before { background: #000; }
+.dk-part.un { background: repeating-linear-gradient(135deg, #fff 0 6px, #f4f4f4 6px 7px); }
+.dk-part.low b { color: #b42318; }
+.dk-part.off { opacity: .55; }
+.dk-part.sel { background: repeating-linear-gradient(135deg, #fff 0 3px, #d6d6d6 3px 4px); outline: 1px solid #0078d7; }
+.dk-legend { flex: none; border-top: 1px solid #d5d5d5; padding: 3px 8px; font-size: 11.5px; color: #333; background: #fff; }
+.dk-legend i { display: inline-block; width: 11px; height: 11px; vertical-align: -1px; margin: 0 4px 0 8px; border: 1px solid #555; }
+.dk-legend i.un { background: #000; } .dk-legend i.pp { background: #1f3b8f; }
+.dk-ws { margin: 8px 4px; color: #555; font-size: 12px; max-width: 640px; }
+
+/* ---- Windows Server Backup ------------------------------------------------------ */
+.wb { background: #fff; padding: 12px 16px 16px; }
+.wb-h { display: flex; gap: 12px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #d5dde6; margin-bottom: 10px; }
+.wb-h b { display: block; font-size: 15px; font-weight: 600; color: #1e3a5c; } .wb-h span { color: #444; }
+.wb-warn { display: flex; gap: 8px; align-items: center; background: #fff8dc; border: 1px solid #e3c85a; padding: 7px 10px; margin-bottom: 10px; }
+.wb h4 { margin: 12px 0 5px; font-size: 12.5px; font-weight: 600; color: #1e3a5c; border-bottom: 1px solid #e3e8ee; padding-bottom: 3px; }
+.wb h4 span { font-weight: 400; color: #666; }
+.wb-msgs { border: 1px solid #c8c8c8; max-height: 170px; }
+.wb-msgs tr[data-id]:hover { background: #e5f3ff; }
+.wb-cards { display: flex; gap: 12px; flex-wrap: wrap; }
+.wb-card { flex: 1 1 200px; border: 1px solid #d0d7de; background: #fafbfc; padding: 8px 10px; min-width: 0; }
+.wb-card.wide { flex: 2 1 320px; }
+.wb-card > b { display: block; margin-bottom: 4px; color: #1e3a5c; }
+.wb-card .sf-kv { margin-bottom: 4px; } .wb-card .sf-kv td svg { vertical-align: -3px; }
+.wb-card .sf-bar { width: 100%; margin: 2px 0 0; }
+
+/* ---- Print Management: the queue window ------------------------------------------ */
+.modal.sf-queue .modal-body { padding: 0; background: #fff; }
+.pq { display: flex; flex-direction: column; min-height: 300px; }
+.pq-bar { display: flex; gap: 5px; align-items: center; padding: 5px 8px; background: #f5f5f5; border-bottom: 1px solid #d9d9d9; flex-wrap: wrap; }
+.pq-bar .btn { min-width: 0; }
+.pq-list { flex: 1; min-height: 210px; max-height: 340px; }
+.pq-list tr[data-j]:hover { background: #e5f3ff; }
+.pq-list tr.pq-err td:nth-child(2) { color: #b42318; font-weight: 600; }
+.pq-list td:last-child { white-space: nowrap; }
+.pq-status { border-top: 1px solid #d5d5d5; background: #f0f0f0; padding: 3px 10px; font-size: 11.5px; color: #444; }
+
+/* ---- storage report ---------------------------------------------------------------- */
+.modal.sf-report .modal-body { background: #fff; }
+.sf-rep-h { border-bottom: 2px solid #1e3a5c; padding-bottom: 6px; margin-bottom: 8px; }
+.sf-rep-h b { display: block; font-size: 16px; color: #1e3a5c; } .sf-rep-h span { color: #555; }
+.sf-rep h4 { margin: 12px 0 4px; font-size: 13px; color: #1e3a5c; }
+.sf-rep .sf-grid { max-height: none; }

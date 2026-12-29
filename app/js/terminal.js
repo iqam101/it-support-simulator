@@ -44,8 +44,11 @@
     const here = H(), name = S.APPS[app].name;
     if (T.remote) { err(`${typed} : This is a remote PowerShell session on ${here.name}. It has no desktop, so a program with a window cannot be shown.`); dim(`# Type "exit" first to run it on ${S.obj(T.host).name}, or use commands here (Get-Service, Restart-Service, gpupdate …).`); return; }
     if (T.host !== S.MYPC) {
-      if (S.RSAT.includes(app)) return err(`${typed} : The term '${typed}' is not recognized. The server administration tools (RSAT) are only installed on your IT workstation, not on ${here.name}.`);
-      if (S.PC_TOOLS.includes(app)) { const q = S.qaSession && S.qaSession(); dim(`# Opening ${name} on ${here.name}…`); return S.openOn(app, here.id, q && q.desk ? 'desk' : 'qa'); }
+      const srv = S.isServer(here), domainTool = S.RSAT.includes(app) || (S.DOMAIN_TOOLS || []).includes(app);
+      // In a Remote Desktop session on a domain controller the domain consoles are installed there too.
+      if (domainTool && srv && here.parent !== 'dc') return err(`${typed} : The term '${typed}' is not recognized. The Active Directory, DNS and DHCP tools are not installed on ${here.name} — run them on a domain controller or on your IT workstation.`);
+      if (domainTool && !srv) return err(`${typed} : The term '${typed}' is not recognized. The server administration tools (RSAT) are only installed on your IT workstation, not on ${here.name}.`);
+      if (S.PC_TOOLS.includes(app) || (S.SRV_TOOLS || []).includes(app)) { const q = S.qaSession && S.qaSession(); dim(`# Opening ${name} on ${here.name}…`); return S.openOn(app, here.id, srv ? 'rdp' : q && q.desk ? 'desk' : 'qa'); }
     }
     dim(`# Opening ${name}…`); S.go(app);
   }
@@ -426,10 +429,13 @@
   S.views.term = {
     render(root) {
       const pcs = S.all('computer').filter(c => c.parent === 'bw-ws' || c.id === S.MYPC);
+      // A server is only on the list while you are signed in to it with Remote Desktop: nobody walks into the server room for this.
+      const rd = S.rdpSession && S.rdpSession();
+      if (rd) pcs.push(S.obj(rd.id)); else if (S.isServer(S.obj(T.host))) { T.host = S.MYPC; T.remote = null; }
       const typed = (S.$('#term-input') || {}).value || '';   // keep a half-typed command when the window is redrawn
       root.innerHTML = S.frame.win({
         icon: S.ic('ps'), title: 'Administrator: Windows PowerShell', x: 't.window', cls: 'ps', body: `<div class="term">
-          <div class="term-bar"><label data-x="t.session">Sitting at: <select id="term-host">${pcs.map(c => { const u = S.obj(c.user); return `<option value="${c.id}" ${T.host === c.id ? 'selected' : ''}>${h(c.name)}${c.id === S.MYPC ? ' — your PC' : u ? ' — ' + h(u.display) : ''}</option>`; }).join('')}</select></label><span class="grow"></span>
+          <div class="term-bar"><label data-x="t.session">Sitting at: <select id="term-host">${pcs.map(c => { const u = S.obj(c.user); return `<option value="${c.id}" ${T.host === c.id ? 'selected' : ''}>${h(c.name)}${c.id === S.MYPC ? ' — your PC' : S.isServer(c) ? ' — Remote Desktop session' : u ? ' — ' + h(u.display) : ''}</option>`; }).join('')}</select></label><span class="grow"></span>
             <button id="term-notes" data-x="t.cheat">Cheat sheet</button><button id="term-clear" data-x="t.c.help">Clear</button></div>
           <div class="term-out" id="term-out"></div>
         </div>` });
@@ -442,7 +448,7 @@
       S.$('#term-host').onchange = e => {
         T.host = e.target.value; T.remote = null; T.pending = null;
         const c = H(), u = S.obj(c.user);
-        out(''); dim(`— You are now at the keyboard of ${c.name}${c.id === S.MYPC ? ' (your own IT workstation)' : u ? ' (' + u.display + "'s PC, logged on with your admin account)" : ''} —`);
+        out(''); dim(`— You are now at the keyboard of ${c.name}${c.id === S.MYPC ? ' (your own IT workstation)' : S.isServer(c) ? ' (through your Remote Desktop session)' : u ?' (' + u.display + "'s PC, logged on with your admin account)" : ''} —`);
         draw();
       };
     },
@@ -480,4 +486,6 @@
 
   // Used by tickets: open the terminal already "sitting at" a given PC.
   S.termAt = function (id) { T.host = id; T.remote = null; S.go('term'); };
+  // terminal-server.js adds the Windows Server commands with these.
+  S.termKit = { C, T, H, CHEAT, out, err, dim, pad, kv, table, parse, needAD, changed, launch, resolve, reachable };
 })();

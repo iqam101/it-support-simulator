@@ -453,7 +453,7 @@
     pause() { Q.paused = !Q.paused; qDraw(); },
     leave() { qEnd(); },
     tool(d) { openTool(d.id); },
-    restart() { const c = S.obj(Q.pc), p = S.pcx(c.id); if (!Q.control) return openTool('x'); S.confirm('Restart', `Restart <b>${h(c.name)}</b>? The user will lose anything not saved. Quick Assist reconnects by itself when the PC is back.`, () => { const had = p.restart; p.restart = false; S.pcx(c.id).killed = []; S.did(`Restarted ${c.name}`, `<p>A restart ends every program, finishes installing updates and reloads Windows from clean.${had ? ' ✅ The pending updates on this PC have now finished installing.' : ''}</p><p>Always ask the user to save their work first.</p>`); S.commit(); }, 'fluent'); },
+    restart() { const c = S.obj(Q.pc), p = S.pcx(c.id); if (!Q.control) return openTool('x'); S.confirm('Restart', `Restart <b>${h(c.name)}</b>? The user will lose anything not saved. Quick Assist reconnects by itself when the PC is back.`, () => { const had = p.restart; p.restart = false; S.pcx(c.id).killed = []; if (S.sysOnRestart) S.sysOnRestart(c); S.did(`Restarted ${c.name}`, `<p>A restart ends every program, finishes installing updates and reloads Windows from clean.${had ? ' ✅ The pending updates on this PC have now finished installing.' : ''}</p><p>Always ask the user to save their work first.</p>`); S.commit(); }, 'fluent'); },
     info(d) { S.explain(d.x, true); }
   };
 

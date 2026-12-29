@@ -110,6 +110,8 @@
   const chk = (label, f, val, x, attrs) => `<label class="ck" data-x="${x}"><input type="checkbox" data-f="${f}" ${val ? 'checked' : ''} ${attrs || ''}><span>${label}</span></label>`;
   const ro = (label, val, x) => `<label data-x="${x}">${label}<input type="text" value="${h(val)}" disabled></label>`;
   const val = (m, f) => (m.$(`[data-f="${f}"]`).value || '').trim();
+  // The other console files (apps-srv*.js) build their windows from the same pieces.
+  S.mmcKit = { mmc, tb, node, table, list, tr, gk, go, step, pickRow, stdMenu, tabDlg, fld, chk, ro, val, svg, over, I, B, stop };
 
   // ===========================================================================
   // 1. GROUP POLICY MANAGEMENT

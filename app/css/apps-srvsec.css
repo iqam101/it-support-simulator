@@ -1,0 +1,100 @@
+/* =============================================================================
+   apps-srvsec.css — the four security consoles (apps-srvsec.js):
+   Local Security Policy, Windows Defender Firewall with Advanced Security,
+   Local Users and Groups, Certificates - Local Computer.
+   They are built from the shared .mmc console styles in style.css; this file
+   only adds what those consoles need on top.
+   ============================================================================= */
+
+/* ---- shared: the console frame, pages, the Actions pane ---- */
+.sec-mmc .mmc-main { grid-template-columns: 270px 1fr; }
+.sec-mmc.sec-3 .mmc-main { grid-template-columns: 250px 1fr 232px; }
+.sec-mmc .mmc-list, .sec-mmc .sec-page { min-width: 0; }
+.sec-mmc .mmc-tree .tn { white-space: nowrap; }
+.sec-page { overflow: auto; padding: 14px 18px; font-size: 12.5px; line-height: 1.5; }
+.sec-page h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; color: #1e3a5f; }
+.sec-page p { margin: 0 0 9px; max-width: 640px; }
+.sec-acts { overflow: auto; border-left: 4px solid #f0f0f0; background: #fff; display: flex; flex-direction: column; align-items: stretch; user-select: none; }
+.sec-ah { background: #eaf1fb; border-bottom: 1px solid #c9d7ea; padding: 4px 8px; font-weight: 600; color: #1e3a5f; }
+.sec-at { background: #f2f2f2; border-top: 1px solid #dedede; border-bottom: 1px solid #dedede; padding: 3px 8px; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec-acts button { background: none; border: 1px solid transparent; text-align: left; padding: 3px 8px 3px 26px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.sec-acts button:hover:not(:disabled) { background: #e5f3ff; border-color: #cce8ff; }
+.sec-acts button:disabled { color: #9a9a9a; }
+
+/* ---- shared: dialogs ---- */
+.sp-dlg { min-height: 300px; font-size: 12px; }
+.sp-dlg p { margin: 0 0 7px; }
+.sp-dlg textarea { resize: none; font: inherit; }
+.sp-head { display: flex; align-items: center; gap: 8px; padding-bottom: 9px; margin-bottom: 10px; border-bottom: 1px solid #e2e2e2; }
+.sp-head svg { flex: none; }
+.sp-num { align-items: center; } .sp-num input { width: 90px !important; flex: none; } .sp-num span { white-space: nowrap; }
+.sp-ind { padding-left: 22px; }
+.sp-note { display: flex; gap: 8px; align-items: flex-start; background: #fff8dc; border: 1px solid #e3d08a; padding: 7px 9px; margin: 9px 0 6px; font-size: 12px; line-height: 1.4; }
+.sp-note svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.sp-explain { max-height: 300px; overflow: auto; line-height: 1.5; padding-right: 4px; }
+.sp-explain > b { display: block; margin-bottom: 7px; } .sp-explain p { margin: 0 0 8px; }
+.sp-who { height: 132px; user-select: none; }
+.sp-whor { display: flex; align-items: center; gap: 7px; padding: 2px 7px; cursor: default; white-space: nowrap; }
+.sp-whor:hover { background: #e5f3ff; } .sp-whor.sel { background: #cce8ff; }
+.sp-whor svg { flex: none; }
+.sp-mmc .mmc-list tr.sp-gpo td:nth-child(2) { color: #5b6b80; }
+.sec-box { border: 1px solid #c8c8c8; background: #fff; padding: 8px 10px; margin: 6px 0 10px; }
+.sec-box > b { display: block; margin-bottom: 5px; } .sec-box p { margin: 4px 0; } .sec-box svg { vertical-align: -3px; }
+
+/* ---- shared: wizards (steps on the left, the page on the right) ---- */
+.modal.sec-wiz .modal-body { padding: 0; overflow: hidden; }
+.modal.sec-wiz .modal-foot { border-top: 1px solid #dcdcdc; background: #f0f0f0; }
+.sec-wz { display: flex; height: 400px; background: #fff; }
+.sec-wz-steps { width: 172px; flex: none; background: #f3f6fa; border-right: 1px solid #dfe4ea; padding: 14px 0; font-size: 12px; }
+.sec-wz-steps > b { display: block; padding: 0 14px 8px; color: #555; font-weight: 400; }
+.sec-wz-steps > div { padding: 5px 14px 5px 22px; color: #555; position: relative; }
+.sec-wz-steps > div::before { content: ""; position: absolute; left: 10px; top: 10px; width: 6px; height: 6px; border-radius: 50%; background: #9db2cc; }
+.sec-wz-steps > div.on { color: #000; font-weight: 600; background: #e2ecf8; } .sec-wz-steps > div.on::before { background: #1a73d9; }
+.sec-wz-page { flex: 1; overflow: auto; padding: 16px 20px; font-size: 12.5px; line-height: 1.45; min-width: 0; }
+.sec-wz-page h4 { font-size: 15px; font-weight: 600; color: #1e3a5f; margin: 0 0 10px; }
+.sec-wz-page p { margin: 0 0 9px; }
+.sec-opt { align-items: flex-start !important; margin-bottom: 7px !important; } .sec-opt input { margin-top: 3px; } .sec-opt i { font-style: normal; color: #555; }
+.sec-ind { margin-left: 22px !important; width: auto !important; }
+select.sec-ind { width: calc(100% - 22px) !important; margin-bottom: 9px; }
+
+/* ---- Windows Defender Firewall with Advanced Security ---- */
+.wf-mmc .mmc-list td:last-child { white-space: nowrap; }
+.wf-mmc .mmc-list td .ti svg { vertical-align: -3px; }
+.wf-banner { display: flex; align-items: center; gap: 9px; background: #eaf1fb; border: 1px solid #c9d7ea; padding: 8px 10px; margin: -4px -6px 12px; }
+.wf-banner svg { flex: none; }
+.wf-h { background: #f2f2f2; border: 1px solid #dedede; padding: 3px 8px; font-size: 12.5px; font-weight: 600; margin: 12px -6px 9px; }
+.wf-prof { margin: 0 0 10px; } .wf-prof > b { display: block; margin-bottom: 3px; }
+.wf-line { display: flex; align-items: flex-start; gap: 7px; padding: 1px 0 1px 4px; } .wf-line svg { flex: none; margin-top: 1px; }
+.wf-gs { margin: 0 0 12px; } .wf-gs > b { display: block; } .wf-gs p { margin: 2px 0 3px; color: #333; } .wf-gs .lnk { display: block; font-weight: 400; font-size: 12.5px; }
+.sec-page .lnk { font-weight: 400; }
+.wf-kv { display: grid; grid-template-columns: 150px 1fr; gap: 2px 10px; }
+.wf-kv > b { margin-top: 7px; } .wf-kv > span { margin-top: 7px; } .wf-kv > i { grid-column: 1 / -1; font-style: normal; padding-left: 14px; display: flex; gap: 6px; align-items: center; } .wf-kv > i svg { flex: none; }
+.wf-grid { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; margin-bottom: 4px; }
+.wf-grid select, .wf-grid input { margin-top: 0 !important; } .wf-grid > span { white-space: nowrap; }
+.sec-box .wf-grid > span { white-space: normal; color: #555; } .sec-box .wf-grid > b { font-weight: 400; word-break: break-all; }
+.wf-dlg { min-height: 350px; }
+
+/* ---- Local Users and Groups ---- */
+.lu-dc { display: flex; gap: 14px; align-items: flex-start; max-width: 560px; padding: 18px 6px; line-height: 1.5; }
+.lu-dc svg { flex: none; } .lu-dc p { margin-top: 12px; }
+.lu-new .ck { margin-bottom: 4px; }
+
+/* ---- Certificates ---- */
+.crt-mmc .mmc-list tr.crt-exp td { color: #b3261e; }
+.crt-mmc .mmc-list tr.crt-soon td { color: #8a5a00; }
+.crt-mmc .mmc-list tr.crt-exp td:nth-child(6), .crt-mmc .mmc-list tr.crt-soon td:nth-child(6) { font-weight: 600; }
+.crt-mmc .mmc-list td:last-child { white-space: nowrap; }
+.crt-dlg { min-height: 350px; }
+.crt-gen { border: 1px solid #c8c8c8; padding: 12px 14px; min-height: 300px; }
+.crt-gen p { margin: 0 0 8px; } .crt-gen ul { margin: 0 0 10px 22px; padding: 0; } .crt-gen hr { border: 0; border-top: 1px solid #d0d0d0; margin: 12px 0; }
+.crt-genh { display: flex; align-items: center; gap: 12px; font-size: 13.5px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid #d0d0d0; }
+.crt-genh svg { flex: none; } .crt-big svg { width: 32px; height: 32px; }
+.crt-why { font-weight: 600; color: #8a1f22; }
+.crt-soonb { background: #fff4ce; color: #8a5a00; padding: 0 6px; margin-left: 6px; white-space: nowrap; }
+.crt-key { display: flex; align-items: center; gap: 7px; margin-top: 16px !important; } .crt-key svg { flex: none; }
+.crt-fields { height: 150px; user-select: none; }
+.crt-f { display: grid; grid-template-columns: 170px 1fr; gap: 8px; padding: 2px 7px; cursor: default; white-space: nowrap; }
+.crt-f span { overflow: hidden; text-overflow: ellipsis; } .crt-f:hover { background: #e5f3ff; } .crt-f.sel { background: #cce8ff; }
+.crt-val { border: 1px solid #7a7a7a; background: #fff; height: 84px; overflow: auto; margin: 0 0 9px; padding: 5px 7px; font: 12px Consolas, "Courier New", monospace; white-space: pre-wrap; word-break: break-all; }
+.crt-path { border: 1px solid #7a7a7a; background: #fff; height: 130px; overflow: auto; padding: 5px 0; }
+.crt-path > div { display: flex; align-items: center; gap: 6px; padding-top: 2px; padding-bottom: 2px; white-space: nowrap; } .crt-path svg { flex: none; }

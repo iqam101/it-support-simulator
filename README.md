@@ -72,11 +72,42 @@ Everyone's Update button will then offer 1.2.0.
 | **Exchange admin center** | Mailbox permissions, message trace, mail flow rules, quarantine. |
 | **Intune admin center** | Device compliance, Sync / Restart / Wipe, BitLocker recovery keys. |
 | **Group Policy · DNS · DHCP** | The server consoles: GPO links and results, DNS records, scopes, leases and reservations. |
+| **Remote Desktop Connection** | Sign in to any of the five servers (`mstsc`): credential prompt, certificate warning, the real connection errors, the server's own desktop, Start menu and Shutdown Event Tracker. |
+| **Server Manager** | Dashboard tiles that turn red, Local Server properties, All Servers, role pages, File and Storage Services (volumes, disks, shares), Best Practices Analyzer, and the Add / Remove Roles and Features, New Share and New Volume wizards. |
+| **Windows Server consoles** | Computer Management, Disk Management, File Server Resource Manager, Windows Server Backup, Print Management, IIS Manager, Local Security Policy, Windows Defender Firewall with Advanced Security, Local Users and Groups, Certificates, Task Scheduler, Performance Monitor, Resource Monitor, Registry Editor, System Configuration, System Information, AD Sites and Services, Domains and Trusts, AD Administrative Center, ADSI Edit. |
 | **Knowledge Base** | The team playbook: procedures and the reasons behind them. |
 | **Coach** (right-hand panel) | Hover or click anything for an explanation; after every change it explains what really happened. |
 
 XP and levels: resolving tickets (fewer hints = more XP), choosing the right priority and
 trying new commands earn XP. Higher levels unlock harder tickets.
+
+## Windows Server 2022
+
+The company has five servers: **BW-DC01** and **BW-DC02** (domain controllers, DNS, DHCP),
+**BW-FS01** (file server and backups), **BW-PRINT01** (print server, still on Server 2019) and
+**BW-WEB01** (IIS, the intranet). Each has its own roles and features, disks and volumes, shares,
+services, firewall, local policy, scheduled tasks and settings, and every tool reads and changes
+the same state.
+
+Three ways to work on a server, as in a real company:
+
+1. **From your own PC** — Server Manager and the admin consoles (Start menu › *Windows Server*)
+   manage all five servers remotely.
+2. **PowerShell** — add `-ComputerName BW-FS01` (or `-CimSession BW-FS01` for the disk, volume
+   and share cmdlets, as in real PowerShell) to a command, run one command there with
+   `Invoke-Command -ComputerName BW-FS01 { … }`, or open a session with `Enter-PSSession BW-FS01`.
+   Server commands include `Get-WindowsFeature`, `Install-WindowsFeature`, `Get-Disk`,
+   `Get-Volume`, `Resize-Partition`, `New-Volume`, `Get-SmbShare`, `New-SmbShare`, `vssadmin`,
+   `wbadmin`, `Get-PrintJob`, `Get-IISAppPool`, `Start-WebAppPool`, `Invoke-WebRequest`,
+   `Get-WinEvent`, `Restart-Computer`, `repadmin`, `dcdiag`, `netdom query fsmo`, `w32tm`,
+   `sconfig`. Type `help` for the full list.
+3. **Remote Desktop** — sign in to the server; tools started from its Start menu run *on that
+   server* and carry a blue "Remote Desktop" strip.
+
+The same Run names work as on Windows: `servermanager`, `compmgmt.msc`, `diskmgmt.msc`,
+`fsrm.msc`, `printmanagement.msc`, `inetmgr`, `secpol.msc`, `wf.msc`, `lusrmgr.msc`, `certlm.msc`,
+`taskschd.msc`, `perfmon`, `resmon`, `regedit`, `msconfig`, `msinfo32`, `dssite.msc`, `domain.msc`,
+`dsac`, `adsiedit.msc`.
 
 ## Training mode
 
@@ -95,6 +126,9 @@ moment it sees it done in the simulated company.
   Group Policy, Windows updates, camera, trust relationship, forwarding, compromised account,
   leaver). The simulator really breaks that thing for a random person or PC, and **Withdraw**
   puts it back.
+- **Server cases:** file server drive almost full, a new disk to prepare and share, a new
+  department share, a stopped service on a server, the intranet answering 503, a blocked print
+  queue on the print server, a failed backup, an approved server restart, installing a feature.
 
 ## AI coach (optional, OpenRouter)
 
@@ -144,6 +178,14 @@ app/js/apps-admin.js   Services, Event Viewer, Device Manager
 app/js/apps-cloud.js   Entra, Exchange and Intune admin centers
 app/js/apps-server.js  Group Policy Management, DNS Manager, DHCP
 app/js/apps-cpl.js     Control Panel and its applets
+app/js/server-core.js  Windows Server model: roles and features, disks, volumes, shares, backup, print queues, IIS
+app/js/apps-srvmgr.js  Remote Desktop Connection and Server Manager
+app/js/apps-srvwiz.js  Server Manager's wizards (roles and features, new share, new volume, post-deployment)
+app/js/apps-srvfile.js Computer Management, Disk Management, FSRM, Windows Server Backup, Print Management
+app/js/apps-srvsec.js  Local Security Policy, Firewall with Advanced Security, Local Users and Groups, Certificates
+app/js/apps-srvsys.js  Task Scheduler, Performance Monitor, Resource Monitor, Registry Editor, msconfig, msinfo32
+app/js/apps-srvad.js   AD Sites and Services, Domains and Trusts, Administrative Center, ADSI Edit, IIS Manager
+app/js/terminal-server.js  The Windows Server commands of the terminal
 app/js/training.js   Training mode: fault library, practice cases, shifts, task lists, marking
 app/js/ai.js         AI settings dialog, AI-written cases, AI coach chat
 tools/               Dev helpers (release builder, browser preview server, key checker)

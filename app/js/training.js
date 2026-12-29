@@ -42,7 +42,7 @@
   const go0 = S.go;
   S.go = function (v) {
     const r = go0.apply(this, arguments);
-    if (S.views[v]) S.onAct('app:' + v, S.PC_TOOLS && S.PC_TOOLS.includes(v) ? S.host(v).id : null);
+    if (S.views[v]) S.onAct('app:' + v, (S.PC_TOOLS && S.PC_TOOLS.includes(v)) || (S.SRV_TOOLS && S.SRV_TOOLS.includes(v)) ? S.host(v).id : null);
     return r;
   };
   const acted = (since, pred) => TR().acts.some(a => a.at >= since && pred(a));
@@ -395,6 +395,162 @@
       learned: '<p>The <b>leaver process</b> is security work: a forgotten active account with VPN access is how former staff, and attackers, get back in. <b>Disable, do not delete</b>; remove groups; move to the Disabled OU; release the licences.</p>'
     }
   };
+  // ---------------------------------------------------------------------------
+  // Windows Server faults. The servers' disks, shares, roles, backups, print queues
+  // and websites live in Sim.srv(id) (server-core.js); these cases break and check that.
+  // One case per server at a time: a server with an open case counts as busy.
+  // ---------------------------------------------------------------------------
+  const sv = id => S.srv(id), r1 = n => Math.round(n * 10) / 10;
+  const bootOf = id => Date.parse(sv(id).loc.boot) || 0;
+  const srvFree = (b, id) => !!S.srv && !b.has(id) && !!o(id) && o(id).online;
+  const callers = b => { const s = staff(b); return (s.length ? s : [o('u-priya')]).slice(0, 6); };
+  const onSrv = (apps, cmds, id) => any(opened(apps, id), ran(cmds));
+  const SRV_LOOK = ['srvmgr', 'eventvwr', 'services', 'compmgmt'], SRV_IDS = ['c-dc01', 'c-dc02', 'c-fs01', 'c-web01', 'c-print01'];
+  const SVC_CASES = [
+    ['c-web01', 'W3SVC', 'World Wide Web Publishing Service', 'user', 'Intranet will not load at all', u => `"Hi, ${u.display} from ${u.dept}. The intranet has stopped opening. The browser thinks for a while and then says it can't reach the page. Two people next to me have the same, so it is not just my PC."`, 'Several people at once, one website. Is the fault on their PCs, on the network, or on the server?', 'Does the server still answer ping? Then what on it is not answering?', 'the intranet is opening again. The web service on the server had stopped; I have started it and we are looking into why it stopped.'],
+    ['c-print01', 'Spooler', 'Print Spooler', 'user', 'Nobody on our floor can print', u => `"${u.display}, ${u.dept}. None of us can print since about ten minutes ago, on either printer. The printers themselves look fine, lights are green. Jobs just sit there on our PCs."`, 'Both printers, every user: what do they have in common?', 'Which service on a print server holds every queue?', 'printing is working again. The print service on the print server had stopped; it is running again and the waiting jobs are coming out.'],
+    ['c-dc02', 'DNS', 'DNS Server', 'alert', 'Monitoring: DNS service down on BW-DC02', () => 'Monitoring alert\nHost: BW-DC02 (10.10.0.11)\nCheck: Windows service "DNS Server" — CRITICAL: not running\nImpact so far: none reported. BW-DC01 is answering DNS queries.\nAction: restore the service before the second DNS server is needed.', 'Nobody has complained. Why is this still worth doing today?', 'What happens to every PC if BW-DC01 now also has a problem?', 'the DNS Server service on BW-DC02 is running again, so the domain has two DNS servers again.'],
+    ['c-dc01', 'DHCPServer', 'DHCP Server', 'alert', 'Monitoring: DHCP service down on BW-DC01', () => 'Monitoring alert\nHost: BW-DC01 (10.10.0.10)\nCheck: Windows service "DHCP Server" — CRITICAL: not running\nImpact so far: PCs keep the address they have until their lease runs out. New or restarted devices get no address (169.254.x.x).', 'Why does the whole office not fail at once when DHCP stops?', 'Which devices will be hit first?', 'the DHCP Server service on BW-DC01 is running again, so devices can get and renew their addresses.']
+  ];
+  const FEAT_CASES = [['c-web01', 'Windows-Server-Backup', 'Windows Server Backup', 'so that the web server can be included in the nightly backups'], ['c-print01', 'Windows-Server-Backup', 'Windows Server Backup', 'so that the print server\'s configuration can be backed up before the driver update'], ['c-web01', 'Telnet-Client', 'Telnet Client', 'the supplier of the intranet software needs it for a connection test on Thursday'], ['c-fs01', 'Telnet-Client', 'Telnet Client', 'for port tests towards the new backup appliance'], ['c-print01', 'Telnet-Client', 'Telnet Client', 'to test the connection to the printers on port 9100']];
+  const SHARE_CASES = [['g-sales', 'Sales-Projects'], ['g-fin', 'Finance-Projects'], ['g-hr', 'HR-Projects'], ['g-ops', 'Operations-Projects']];
+  const shareOn = (id, name) => sv(id).shares.find(x => x.name.toLowerCase() === name.toLowerCase());
+  const grants = (x, g) => !!x && (x.acl || []).some(a => a[0] === g && a[1] !== 'R');
+  Object.assign(FAULTS, {
+    srvdisk: {
+      name: 'File server drive almost full', kind: 'INC', level: 2, xp: 90, pri: 'P2', cat: 'Server › Storage', kb: 'kb-server', tools: ['srvmgr', 'diskmgmt', 'term'],
+      who: b => { const v = srvFree(b, 'c-fs01') && sv('c-fs01').vols.D; return v && v.shadow && !S.srvLow(v) ? callers(b).map(u => ({ c: 'c-fs01', u: u.id })) : []; },
+      inject: d => { const s = sv(d.c), v = s.vols.D; d.used = v.used; d.sh = v.shadow.used; d.n = s.shares.length; v.shadow.used = Math.round(v.size * 0.11); v.used = r1(v.size - 1.4); },
+      undo: d => { const v = sv(d.c).vols.D; if (v && S.srvLow(v)) { v.used = r1(Math.min(d.used, v.size * 0.82)); v.shadow.used = d.sh; } },
+      steps: d => [look('Looked at the free space on BW-FS01 before changing anything', onSrv(['srvmgr', 'diskmgmt', 'compmgmt', 'explorer'], ['get-volume', 'get-winevent', 'get-eventlog', 'get-partitionsupportedsize', 'vssadmin'], d.c)), need('D: on BW-FS01 has at least 10% free again', () => { const v = sv(d.c).vols.D; return !!v && !S.srvLow(v); }), good('No share or volume was deleted to make room', () => sv(d.c).shares.length >= d.n && !!sv(d.c).vols.D)],
+      brief: d => { const u = o(d.u), s = sv(d.c), v = s.vols.D, room = S.SRV.unalloc(s, s.disks[v.disk]) > v.size * 0.1; return {
+        ch: pick(['phone', 'email']), from: u.id, title: 'Cannot save to the shared drive: "not enough space"', subject: 'Cannot save to the shared drive',
+        text: `"${u.display}, ${u.dept}. I am trying to save a spreadsheet to our department share and Excel says there is not enough space on the disk. Saving to my desktop works. A colleague just had the same with a PDF. We have month-end files to get in today."`,
+        ask: ['Saving locally works and a colleague has the same problem. Whose disk is full?', 'Which is safer: making the drive bigger, or deleting something? What would you need to know before deleting?', 'How could you have known about this before the users did?'],
+        hints: ['Open Server Manager (Start menu › Windows Server). Is a tile red? All Servers › BW-FS01 › Events shows event 2013 for D:.', 'File and Storage Services › Volumes shows D: almost 100% used. Now look at Disks: how much of disk 1 is unallocated?', room ? 'There is unallocated space behind D:. Volumes › right-click D: › Extend Volume… and give it the free space. (Or Disk Management on BW-FS01, or: Resize-Partition -DriveLetter D -Size max -CimSession BW-FS01)' : 'The disk has no unallocated space left, so free some: the shadow copies on D: have grown large. Remote Desktop to BW-FS01 › Disk Management › D: › Properties › Shadow Copies, or in PowerShell on the server: vssadmin delete shadows /for=D: /oldest', 'Check again: the volume should have at least 10% free and the red tile should clear after Refresh.'],
+        reply: `Hi ${u.first}, the data drive on the file server had run full. ${room ? 'I have extended it, so there is plenty of room again' : 'I have freed space on it'}: please save your file once more. Nothing was deleted from your folders.`
+      }; },
+      learned: '<p>"Not enough space" on a <b>share</b> means the <b>server\'s</b> volume is full, not the user\'s PC. First look (Volumes, event 2013), then choose the least harmful fix: <b>extend</b> the volume when the disk has unallocated space, otherwise free space nobody misses (old shadow copies, temp files) — and only then talk about moving or deleting data.</p><p>A volume at 90% should raise an alert long before users notice.</p>'
+    },
+    srvnewdisk: {
+      name: 'Prepare a new disk and share it', kind: 'REQ', level: 3, xp: 120, pri: 'P3', cat: 'Server › Storage', kb: 'kb-server', tools: ['srvmgr', 'diskmgmt', 'compmgmt'],
+      who: b => { if (!srvFree(b, 'c-fs01') || shareOn('c-fs01', 'Archive')) return []; const k = sv('c-fs01').disks.find(x => !x.style && !x.parts.length); return k ? [{ c: 'c-fs01', g: 'g-fin', k: k.n }] : []; },
+      inject: () => { },
+      undo: () => { },
+      steps: d => { const s = () => sv(d.c), disk = () => s().disks[d.k], vol = () => Object.keys(s().vols).find(l => s().vols[l].disk === d.k), sh = () => shareOn(d.c, 'Archive'); return [look('Found the new disk (Server Manager › Disks, Disk Management, or Get-Disk)', onSrv(['srvmgr', 'diskmgmt', 'compmgmt'], ['get-disk'], d.c)), need(`Disk ${d.k} is online and initialised`, () => !!disk() && disk().online && !!disk().style), need('An NTFS volume exists on it', () => !!vol() && s().vols[vol()].fs === 'NTFS'), need('The folder is shared as "Archive" from the new volume', () => !!sh() && !!vol() && sh().path.toUpperCase().startsWith(vol() + ':')), need(`${o(d.g).name} can modify files in it`, () => grants(sh(), d.g)), good('Not readable by every employee', () => !!sh() && !(sh().acl || []).some(a => a[0] === 'g-all')), good('Disk initialised as GPT', () => !!disk() && disk().style === 'GPT')]; },
+      brief: d => { const g = o(d.g), p = o('u-priya'); return {
+        ch: 'portal', from: p.id, title: `New 200 GB disk on BW-FS01: prepare it as the ${g.name.split(' ')[0]} archive`,
+        text: `Change request (approved)\nRequested by: ${p.display}, ${p.title}\n\nThe infrastructure team has attached a new 200 GB virtual disk to BW-FS01 (it shows as disk ${d.k}). Please:\n1. bring it online and initialise it (GPT)\n2. create one NTFS volume over the whole disk, label "Archive"\n3. share it as \\\\BW-FS01\\Archive\n4. give the group "${g.name}" Modify access. Nobody else should be able to read it.`,
+        ask: ['A new disk is attached but Explorer shows nothing. Which three things have to happen before files can be stored on it?', 'Why is access given to the group and not to the six people in Finance?', 'What does "nobody else should be able to read it" mean for the default permissions?'],
+        hints: ['Server Manager › File and Storage Services › Disks: the new disk is Offline with partition "Unknown".', `Right-click disk ${d.k} › New Volume… The wizard offers to bring it online and initialise it as GPT. Take the whole size, a free drive letter, NTFS, label Archive.`, 'Then Shares › TASKS › New Share… › SMB Share - Quick › the new volume › share name Archive.', `On the Permissions page give "${g.name}" Modify and tick "Disable inheritance", otherwise BUILTIN\\Users (everyone) can read it.`, `PowerShell route on the server: Set-Disk ${d.k} -IsOffline $false; Initialize-Disk ${d.k}; New-Volume -DiskNumber ${d.k} -FriendlyName Archive -DriveLetter F; New-SmbShare -Name Archive -Path F:\\Shares\\Archive -ChangeAccess "${g.name}"`],
+        reply: `Hi ${p.first}, the new disk on BW-FS01 is online (GPT), formatted NTFS and shared as \\\\BW-FS01\\Archive. ${g.name} has Modify; inheritance is disabled, so nobody else can read it.`
+      }; },
+      learned: '<p>A new disk goes through the same four steps on every Windows server: <b>online → initialise (GPT) → volume (NTFS) → share</b>. Access is the fifth: the share permission stays wide, the <b>NTFS permission</b> names the group, and inheritance is switched off when "everyone can read" is not wanted.</p>'
+    },
+    srvshare: {
+      name: 'New department share', kind: 'REQ', level: 2, xp: 80, pri: 'P3', cat: 'Server › File shares', kb: 'kb-server', tools: ['srvmgr', 'compmgmt', 'term'],
+      who: b => srvFree(b, 'c-fs01') ? SHARE_CASES.map((x, i) => ({ c: 'c-fs01', g: x[0], i })).filter(d => o(d.g) && !shareOn(d.c, SHARE_CASES[d.i][1]) && o(d.g).members.some(m => o(m) && !b.has(m))).map(d => Object.assign(d, { u: o(d.g).members.find(m => o(m) && !b.has(m)) })) : [],
+      inject: () => { },
+      undo: d => { const x = shareOn(d.c, SHARE_CASES[d.i][1]); if (x && x.made) sv(d.c).shares = sv(d.c).shares.filter(v => v !== x); if (S.srvSyncShares) S.srvSyncShares(); },
+      steps: d => { const name = SHARE_CASES[d.i][1], sh = () => shareOn(d.c, name); return [need(`Share "${name}" exists on BW-FS01`, () => !!sh()), need(`${o(d.g).name} can modify files in it`, () => grants(sh(), d.g)), good('Created on a data drive, not on C:', () => !!sh() && !/^C:/i.test(sh().path)), good('Not readable by every employee', () => !!sh() && !(sh().acl || []).some(a => a[0] === 'g-all'))]; },
+      brief: d => { const g = o(d.g), u = o(d.u), name = SHARE_CASES[d.i][1], m = mgrOf(u); return {
+        ch: 'portal', from: u.id, title: `New shared folder for ${g.name}: ${name}`,
+        text: `Service request: new shared folder\nRequested by: ${u.display}, ${u.title}\nApproved by: ${m.display}\n\nShare name: ${name}\nWho needs access: everybody in "${g.name}" — read and write\nNobody outside the team should see the contents.\nReason: "We keep project files in mail attachments at the moment and keep losing track of the latest version."`,
+        ask: ['The request is approved by the manager. Why does that matter for a new share?', 'On which drive of the file server does it belong, and why not C:?', 'How will the team reach the folder tomorrow morning?'],
+        hints: ['Server Manager › File and Storage Services › Shares › TASKS › New Share… › SMB Share - Quick.', `Choose BW-FS01 and the D: volume, share name ${name}.`, `Permissions page: give "${g.name}" Modify, and tick "Disable inheritance" so that BUILTIN\\Users cannot read it.`, `PowerShell route: New-SmbShare -Name ${name} -Path D:\\Shares\\${name} -ChangeAccess "${g.name}" -ComputerName BW-FS01`],
+        reply: `Hi ${u.first}, the folder is ready: \\\\BW-FS01\\${name}. Everyone in ${g.name} can read and write; nobody else can open it. Paste that path into File Explorer's address bar, or tell me if you want it as a mapped drive for the team.`
+      }; },
+      learned: '<p>A share request is three decisions: <b>where</b> (a data volume of the file server, never C:), <b>what it is called</b>, and <b>which group</b> gets which level. Give access to the group that already exists for the team; then joiners and leavers are handled in Active Directory without touching the server again.</p>'
+    },
+    srvsvc: {
+      name: 'Service stopped on a server', kind: 'INC', level: 2, xp: 85, pri: 'P2', cat: 'Server › Services', kb: 'kb-server', tools: ['srvmgr', 'services', 'term'],
+      who: b => SVC_CASES.map((x, s) => ({ x, s })).filter(q => srvFree(b, q.x[0]) && S.svc.state(o(q.x[0]), q.x[1]) === 'Running').map(q => ({ c: q.x[0], s: q.s, u: q.x[3] === 'user' ? callers(b)[q.s % callers(b).length].id : 'u-priya' })),
+      inject: d => { S.svc.set(o(d.c), SVC_CASES[d.s][1], { state: '' }); d.boot = bootOf(d.c); },
+      undo: d => { if (o(d.c)) S.svc.set(o(d.c), SVC_CASES[d.s][1], { state: 'Running' }); },
+      steps: d => { const x = SVC_CASES[d.s]; return [look(`Looked at the services or events of ${o(d.c).name} first`, onSrv(SRV_LOOK, ['get-service', 'get-winevent', 'get-eventlog', 'dcdiag', 'invoke-webrequest', 'test-netconnection'], d.c)), need(`${x[2]} is running on ${o(d.c).name}`, () => S.svc.state(o(d.c), x[1]) === 'Running'), good('Fixed without restarting the whole server', () => bootOf(d.c) === d.boot)]; },
+      brief: d => { const x = SVC_CASES[d.s], u = o(d.u), c = o(d.c); return {
+        ch: x[3] === 'user' ? pick(['phone', 'walkup']) : 'alert', from: u.id, title: x[4], text: x[5](u), ask: [x[6], x[7], 'After it is running again: where would you look for the reason it stopped?'],
+        hints: [`Open Server Manager. The tile of the role on ${c.name} is red: click its "Services" line to see which service is stopped.`, `All Servers › ${c.name} › SERVICES: right-click "${x[2]}" › Start Services. (Or Remote Desktop to ${c.name} and use services.msc.)`, `PowerShell route: Enter-PSSession ${c.name}, then Get-Service ${x[1]} and Start-Service ${x[1]}`, 'Restarting the whole server would also have worked — and would have interrupted everything else it does.'],
+        reply: x[3] === 'user' ? `Hi ${u.first}, ${x[8]}` : `Resolved: ${x[8]} Cause to be confirmed from the System event log (Service Control Manager).`
+      }; },
+      learned: '<p>When <b>everybody</b> loses the same thing at once, look at the server that provides it. Server Manager shows an automatic service that is not running as a red <b>Services</b> line; start that one service instead of restarting the server.</p><p>Then ask why it stopped: the System log (source <i>Service Control Manager</i>) usually says.</p>'
+    },
+    srvpool: {
+      name: 'Intranet shows "503 Service Unavailable"', kind: 'INC', level: 3, xp: 110, pri: 'P1', cat: 'Server › Web', kb: 'kb-server', tools: ['iis', 'srvmgr', 'term'],
+      who: b => srvFree(b, 'c-web01') && S.webState() === 'ok' ? callers(b).map(u => ({ c: 'c-web01', u: u.id })) : [],
+      inject: d => { const i = sv(d.c).iis; i.pools.find(p => p.name === 'Intranet').state = 'Stopped'; d.boot = bootOf(d.c); },
+      undo: d => { const p = sv(d.c).iis.pools.find(x => x.name === 'Intranet'); if (p) p.state = 'Started'; },
+      steps: d => [look('Tested the intranet yourself, or looked at BW-WEB01, before changing anything', any(ran(['invoke-webrequest', 'iwr', 'curl', 'wget', 'get-iisapppool', 'get-webapppoolstate', 'get-winevent', 'get-website']), opened(['iis', 'srvmgr', 'eventvwr'], d.c))), need('The intranet answers again', () => S.webState() === 'ok'), good('Fixed without restarting the whole server', () => bootOf(d.c) === d.boot)],
+      brief: d => { const u = o(d.u); return {
+        ch: 'phone', from: u.id, title: 'Intranet: "HTTP Error 503. The service is unavailable."',
+        text: `"${u.display}, ${u.dept}. The intranet shows a white page that says Service Unavailable, HTTP Error 503. It is the same for the whole office, I have had three people ask me already. We book the delivery slots through it, so the warehouse is standing still."`,
+        ask: ['The page loads — with an error from the web server. What does that tell you compared with "can\'t reach this page"?', 'The warehouse is standing still. Which priority is this?', 'What is the difference between a website and its application pool?'],
+        hints: ['Test it yourself: in PowerShell on your PC, Invoke-WebRequest http://intranet returns (503) Server Unavailable. The server is up and IIS answers.', 'A 503 from IIS nearly always means the site\'s application pool is stopped. Open IIS Manager on BW-WEB01 (Server Manager › Tools, or Remote Desktop › inetmgr) › Application Pools.', 'The pool "Intranet" is Stopped. Select it › Start.', 'PowerShell route: Invoke-Command -ComputerName BW-WEB01 { Start-WebAppPool Intranet }. Then test again.'],
+        reply: `Hi ${u.first}, the intranet is back. The part of the web server that runs the intranet application had stopped after repeated errors; I have started it and the developers will get the error details so that it does not happen again.`
+      }; },
+      learned: '<p>Read the error before touching anything. <b>503</b> = the web server is alive but the <b>application pool</b> behind the site is not: start the pool. <b>Cannot connect</b> = site or web service stopped, or the server is down. <b>404</b> = the page is missing.</p><p>IIS stops a pool by itself after five crashes in five minutes (rapid-fail protection), so the real cause is in the Application event log.</p>'
+    },
+    srvprint: {
+      name: 'Print queue blocked on the print server', kind: 'INC', level: 2, xp: 80, pri: 'P3', cat: 'Server › Printing', kb: 'kb-server', tools: ['printmgmt', 'srvmgr', 'term'],
+      who: b => { const s = srvFree(b, 'c-print01') && sv('c-print01'); return s && s.printers && s.printers[0] && !s.printers[0].jobs.length && !o('c-print01').issues.spooler && staff(b).length > 2 ? callers(b).slice(0, 4).map(u => ({ c: 'c-print01', u: u.id })) : []; },
+      inject: d => { const p = sv(d.c).printers[0], others = S.all('user').filter(u => u.parent && u.enabled && u.id !== d.u && S.isUnder(u.parent, 'bw-staff')), at = m => new Date(Date.now() - m * 60000).toISOString(), w = n => others[n % others.length].sam; p.jobs = [{ id: 31, doc: 'Pallet labels week 44.pdf', owner: w(3), pages: 212, kb: 48210, at: at(34), err: true }, { id: 32, doc: 'Delivery note 44812.docx', owner: o(d.u).sam, pages: 2, kb: 96, at: at(27) }, { id: 33, doc: 'Month-end summary.xlsx', owner: w(5), pages: 6, kb: 311, at: at(19) }, { id: 34, doc: 'Delivery note 44813.docx', owner: o(d.u).sam, pages: 2, kb: 94, at: at(8) }]; },
+      undo: d => { const p = sv(d.c).printers[0]; if (p) p.jobs = []; },
+      steps: d => [look('Looked at the queue on the print server', onSrv(['printmgmt', 'srvmgr', 'eventvwr'], ['get-printjob', 'get-printer', 'get-winevent'], d.c)), need(`No failed document is blocking ${sv(d.c).printers[0].name}`, () => !sv(d.c).printers[0].jobs.some(j => j.err)), good('Print Spooler on BW-PRINT01 left running', () => !o(d.c).issues.spooler), good('Printer not left paused', () => !sv(d.c).printers[0].paused)],
+      brief: d => { const u = o(d.u), p = sv(d.c).printers[0]; return {
+        ch: pick(['walkup', 'phone']), from: u.id, title: `Nothing comes out of ${p.name} — for anyone`,
+        text: `"${u.display}, ${u.dept}. The ${p.model} in the ${p.loc.toLowerCase()} has stopped printing. I have sent my delivery note twice. Other people's printouts are not coming either, there is a little queue of us standing here. The printer itself says Ready. The colour one upstairs works."`,
+        ask: ['One printer, every user, printer says Ready. Where are the jobs waiting?', 'The other printer works. What does that rule out?', 'Whose document do you remove, and what do you tell them?'],
+        hints: ['Every PC sends its job to the queue on the print server, BW-PRINT01. Open Print Management (Start › Windows Server, or Server Manager › Tools).', `Print Servers › BW-PRINT01 › Printers › right-click ${p.name} › Open Printer Queue…`, 'The oldest document shows "Error - Printing" and everything behind it is waiting. Right-click that document › Cancel.', `PowerShell route: Get-PrintJob -PrinterName ${p.name} -ComputerName BW-PRINT01, then Remove-PrintJob -PrinterName ${p.name} -ID 31 -ComputerName BW-PRINT01`],
+        reply: `Hi ${u.first}, a large document at the front of the queue had failed and was holding up everything behind it. I have removed it and your delivery notes are printing now. I will let its owner know to send it again in smaller parts.`
+      }; },
+      learned: '<p>With a print server, the queue users wait in is <b>on the server</b>. One failed document at the head blocks everyone: cancel that single job rather than clearing the whole queue or restarting the spooler, which would lose everyone\'s printouts.</p>'
+    },
+    srvbackup: {
+      name: 'Nightly backup failed: backup disk full', kind: 'INC', level: 3, xp: 120, pri: 'P2', cat: 'Server › Backup', kb: 'kb-server', tools: ['wbadmin', 'srvmgr', 'term'],
+      who: b => { const s = srvFree(b, 'c-fs01') && sv('c-fs01'); return s && s.bak && s.inst['Windows-Server-Backup'] && s.bak.runs[0] && s.bak.runs[0].ok && s.bak.runs.filter(r => r.ok).length >= 4 && s.vols.E && !s.vols.E.bloat && !S.srvLow(s.vols.E) ? [{ c: 'c-fs01', u: 'u-priya' }] : []; },
+      inject: d => { const s = sv(d.c), v = s.vols.E, bloat = r1(v.size - v.used - 1.2); v.bloat = bloat; v.used = r1(v.used + bloat); s.bak.runs.unshift({ at: new Date(Date.now() - 9 * 3600000).toISOString(), ok: false, kind: 'Scheduled', gb: 0, err: 'There is not enough space on the backup storage location.' }); },
+      undo: d => { const s = sv(d.c), v = s.vols.E; if (v && v.bloat) { v.used = r1(v.used - v.bloat); delete v.bloat; } s.bak.runs = s.bak.runs.filter(r => r.ok); },
+      steps: d => [look('Read why the backup failed', onSrv(['wbadmin', 'srvmgr', 'eventvwr'], ['wbadmin', 'get-winevent', 'get-eventlog', 'get-volume'], d.c)), need('The backup disk E: has free space again', () => !S.srvLow(sv(d.c).vols.E)), need('A backup has completed successfully since', ctx => { const r = sv(d.c).bak.runs[0]; return !!r && r.ok && Date.parse(r.at) >= ctx.since - 2000; }), good('At least three earlier backups kept', () => sv(d.c).bak.runs.filter(r => r.ok).length >= 4)],
+      brief: d => { const p = o(d.u); return {
+        ch: 'alert', from: p.id, title: 'Backup of BW-FS01 failed last night',
+        text: `Windows Server Backup — BW-FS01\nScheduled backup 22:00: FAILED\nError: There is not enough space on the backup storage location.\nTarget: E: (Backup)\n\nNote from ${p.display}: "Retention policy is at least three daily versions. Please get last night's backup done today — the file server is unprotected until it has run."`,
+        ask: ['The file server works fine and no user has noticed. Why is this still urgent?', 'The backup disk is full of… backups. What is the rule for deleting them?', 'After freeing space, is the ticket done?'],
+        hints: ['Open Windows Server Backup on BW-FS01 (Remote Desktop › Start › Windows Server Backup). The last run shows Failed with the reason.', 'Check the destination: Server Manager › Volumes shows E: almost full.', 'Delete the oldest backups but keep what the policy asks for. In PowerShell on BW-FS01: wbadmin delete backup -keepVersions:3', 'Then run the backup again: Backup Once… in the console, or: wbadmin start backup. Confirm it completed.'],
+        reply: `Hi ${p.first}, last night's backup of BW-FS01 failed because E: was full. I removed the oldest versions (three and more are kept, as the policy asks), ran the backup again and it completed. E: needs a size or retention review so that this does not return in a few weeks.`
+      }; },
+      learned: '<p>A failed backup hurts nobody today and everybody on the day a restore is needed, so it is worked like an incident. The fix has <b>two halves</b>: remove the cause (free the destination — within the retention policy) <b>and run the backup again</b>. Freeing space alone leaves the server unprotected until tonight.</p>'
+    },
+    srvrestart: {
+      name: 'Approved restart of a server', kind: 'REQ', level: 2, xp: 70, pri: 'P3', cat: 'Server › Maintenance', kb: 'kb-server', tools: ['srvmgr', 'mstsc', 'term'],
+      who: b => ['c-web01', 'c-print01'].filter(id => srvFree(b, id) && !S.pcx(id).restart).map(id => ({ c: id, u: 'u-priya' })),
+      inject: d => { S.pcx(d.c).restart = true; d.boot = bootOf(d.c); d.all = SRV_IDS.map(id => o(id) ? bootOf(id) : 0); },
+      undo: d => { S.pcx(d.c).restart = false; },
+      steps: d => [look('Checked what is waiting and who is signed in', onSrv(['srvmgr', 'eventvwr', 'taskmgr'], ['get-winevent', 'quser', 'query', 'get-hotfix', 'systeminfo'], d.c)), need(`${o(d.c).name} has been restarted`, () => !S.pcx(d.c).restart && bootOf(d.c) > d.boot), good('No other server was restarted', () => SRV_IDS.every((id, i) => id === d.c || !o(id) || bootOf(id) === d.all[i]))],
+      brief: d => { const c = o(d.c), p = o(d.u); return {
+        ch: 'portal', from: p.id, title: `Restart ${c.name} to finish its updates (approved)`,
+        text: `Change request — approved\nServer: ${c.name} (${c.desc})\nRequested by: ${p.display}\n\nThis month's updates are installed on ${c.name} and are waiting for a restart. The restart is approved for now: ${c.id === 'c-web01' ? 'the intranet team has been told and expects two minutes of downtime' : 'printing will pause for two minutes; the floors have been told'}.\nPlease restart ${c.name} — and only ${c.name} — and confirm it is back.`,
+        ask: ['Why does a restart of a server need approval when a restart of a PC does not?', 'How do you make sure you restart the right server?', 'How do you check that it came back properly?'],
+        hints: [`Server Manager shows a yellow flag: a restart is pending on ${c.name}.`, `All Servers › right-click ${c.name} › Restart Server. Or Remote Desktop to it › Start › Power › Restart, and give the reason "Operating System: Reconfiguration (Planned)".`, `PowerShell route: Restart-Computer -ComputerName ${c.name} -Force`, 'Afterwards Refresh Server Manager: the server is Online again and the flag is gone.'],
+        reply: `Hi ${p.first}, ${c.name} has been restarted, the updates are finished and the server is back online with its services running.`
+      }; },
+      learned: '<p>Restarting a server is routine <b>and</b> risky: routine because updates need it every month, risky because everyone who uses the server is interrupted. So it is announced, approved, done on exactly the named server — check the name twice — and verified afterwards.</p>'
+    },
+    srvfeature: {
+      name: 'Install a feature on a server', kind: 'REQ', level: 2, xp: 70, pri: 'P4', cat: 'Server › Roles and features', kb: 'kb-server', tools: ['srvmgr', 'term'],
+      who: b => FEAT_CASES.map((x, f) => ({ c: x[0], f, u: 'u-priya' })).filter(d => srvFree(b, d.c) && !S.srvHas(o(d.c), FEAT_CASES[d.f][1])),
+      inject: d => { d.n = Object.keys(sv(d.c).inst).length; },
+      undo: () => { },
+      steps: d => { const x = FEAT_CASES[d.f]; return [need(`${x[2]} is installed on ${o(d.c).name}`, () => S.srvHas(o(d.c), x[1])), good('Nothing else was removed from the server', () => Object.keys(sv(d.c).inst).length > d.n), good('No restart left pending', () => !S.pcx(d.c).restart)]; },
+      brief: d => { const x = FEAT_CASES[d.f], c = o(d.c), p = o(d.u); return {
+        ch: 'portal', from: p.id, title: `Install ${x[2]} on ${c.name}`,
+        text: `Service request (approved)\nRequested by: ${p.display}, ${p.title}\n\nPlease install the Windows feature "${x[2]}" on ${c.name}: ${x[3]}.\nNo restart is expected. If the wizard asks for one, stop and tell me first.`,
+        ask: ['Why are features not simply all installed on every server?', 'Do you have to sign in to the server to do this?', 'How do you prove afterwards that it is installed?'],
+        hints: ['Server Manager › Manage › Add Roles and Features. Role-based installation.', `On Server Selection choose ${c.name} from the pool. Skip Server Roles; tick "${x[2]}" on the Features page.`, 'Confirmation › Install, and wait for "Installation succeeded".', `PowerShell route: Install-WindowsFeature ${x[1]} -ComputerName ${c.name}   — check with Get-WindowsFeature ${x[1]} -ComputerName ${c.name}`],
+        reply: `Hi ${p.first}, ${x[2]} is installed on ${c.name}. No restart was needed.`
+      }; },
+      learned: '<p>Windows Server installs almost nothing by default. Each role or feature is added on request — through the <b>Add Roles and Features Wizard</b> or <code>Install-WindowsFeature</code> — which keeps servers lean: less to patch, less to attack. The wizard can install onto any server in the pool from your own desk.</p>'
+    }
+  });
   S.FAULTS = FAULTS;
   const candidates = fid => { try { return FAULTS[fid].who(busy(TOUCH[fid])).filter(d => Object.values(d).every(v => typeof v !== 'string' || /^sm-/.test(v) || o(v))); } catch (e) { return []; } };
   // What the AI is allowed to choose from (ai.js): fault ids and, for each, the people or PCs it may happen to.

@@ -127,8 +127,25 @@
     { n: 'NTDS', d: 'Active Directory Domain Services', t: 'Automatic', a: LS, on: 1, only: 'dc', lock: 1, desc: 'AD DS Domain Controller service. If this service is stopped, users will be unable to log on to the network.' },
     { n: 'DHCPServer', d: 'DHCP Server', t: 'Automatic', a: NS, on: 1, only: 'dc1', desc: 'Performs TCP/IP configuration for DHCP clients, including dynamic assignments of IP addresses, specification of the WINS and DNS servers, and connection-specific DNS names. If this service is stopped, the DHCP server will not perform TCP/IP configuration for clients.' }
   ];
+  // Services that only exist where a server role or feature is installed (role = its name in Sim.SRV.CATALOG, server-core.js)
+  SVC.push(
+    { n: 'ADWS', d: 'Active Directory Web Services', t: 'Automatic', a: LS, on: 1, only: 'dc', desc: 'This service provides a Web Service interface to instances of the directory service (AD DS and AD LDS) that are running locally on this server. If this service is stopped or disabled, client applications, such as Active Directory PowerShell, will not be able to access or manage any directory service instances that are running locally on this server.' },
+    { n: 'Kdc', d: 'Kerberos Key Distribution Center', t: 'Automatic', a: LS, on: 1, only: 'dc', desc: 'On domain controllers this service enables users to log on to the network using the Kerberos authentication protocol. If this service is stopped on a domain controller, users will be unable to log on to the network.' },
+    { n: 'IsmServ', d: 'Intersite Messaging', t: 'Automatic', a: LS, on: 1, only: 'dc', desc: 'Enables messages to be exchanged between computers running Windows Server sites. If this service is stopped, messages will not be exchanged, nor will site routing information be calculated for other services.' },
+    { n: 'DFSR', d: 'DFS Replication', t: 'Automatic', a: LS, on: 1, only: 'dc', desc: 'Enables you to synchronize folders on multiple servers across local or wide area network (WAN) network connections. On a domain controller this service replicates SYSVOL — the logon scripts and Group Policy files — to the other domain controllers.' },
+    { n: 'Dfs', d: 'DFS Namespace', t: 'Automatic', a: LS, on: 1, role: 'FS-DFS-Namespace', desc: 'Enables you to group shared folders located on different servers into one or more logically structured namespaces. Each namespace appears to users as a single shared folder with a series of subfolders.' },
+    { n: 'SrmSvc', d: 'File Server Resource Manager', t: 'Automatic', a: LS, on: 1, role: 'FS-Resource-Manager', desc: 'Provides services for quota and file screen management.' },
+    { n: 'SrmReports', d: 'File Server Storage Reports Manager', t: 'Manual', a: LS, on: 0, role: 'FS-Resource-Manager', desc: 'Provides services for configuration, scheduling, and generation of storage reports.' },
+    { n: 'wbengine', d: 'Block Level Backup Engine Service', t: 'Manual', a: LS, on: 0, role: 'Windows-Server-Backup', desc: 'The WBENGINE service is used by Windows Backup to perform backup and recovery operations. If this service is stopped by a user, it may cause the currently running backup or recovery operation to fail.' },
+    { n: 'W3SVC', d: 'World Wide Web Publishing Service', t: 'Automatic', a: LS, on: 1, deps: ['WAS', 'HTTP'], role: 'Web-Server', desc: 'Provides Web connectivity and administration through the Internet Information Services Manager. If this service is stopped, every website on this server stops answering.' },
+    { n: 'WAS', d: 'Windows Process Activation Service', t: 'Manual', a: LS, on: 1, deps: ['RpcSs'], role: 'Web-Server', desc: 'The Windows Process Activation Service (WAS) provides process activation, resource management and health management services for message-activated applications. It starts and watches the IIS application pools.' },
+    { n: 'VSS', d: 'Volume Shadow Copy', t: 'Manual', a: LS, on: 0, deps: ['RpcSs'], only: 'srv', desc: 'Manages and implements Volume Shadow Copies used for backup and other purposes. If this service is stopped, shadow copies will be unavailable for backup and the backup may fail.' },
+    { n: 'vds', d: 'Virtual Disk', t: 'Manual', a: LS, on: 0, deps: ['RpcSs'], only: 'srv', desc: 'Provides management services for disks, volumes, file systems, and storage arrays. Disk Management talks to this service.' },
+    { n: 'TrustedInstaller', d: 'Windows Modules Installer', t: 'Manual', a: LS, on: 0, only: 'srv', desc: 'Enables installation, modification, and removal of Windows updates and optional components. If this service is disabled, install or uninstall of Windows updates might fail for this computer.' },
+    { n: 'SessionEnv', d: 'Remote Desktop Configuration', t: 'Manual', a: LS, on: 1, deps: ['RpcSs', 'LanmanWorkstation'], only: 'srv', desc: 'Remote Desktop Configuration service (RDCS) is responsible for all Remote Desktop Services and Remote Desktop related configuration and session maintenance activities that require SYSTEM context.' });
+  SVC.sort((a, b) => a.d.localeCompare(b.d));
   const svcBy = n => SVC.find(s => s.n === n);
-  const svcList = c => SVC.filter(s => !s.only || (s.only === 'pc' ? !S.isServer(c) : s.only === 'dc' ? c.parent === 'dc' : c.id === 'c-dc01'));
+  const svcList = c => SVC.filter(s => (!s.role || (S.srvHas && S.srvHas(c, s.role))) && (!s.only || (s.only === 'pc' ? !S.isServer(c) : s.only === 'srv' ? S.isServer(c) : s.only === 'dc' ? c.parent === 'dc' : c.id === 'c-dc01')));
   const svcO = (c, n) => S.pcx(c.id).svc[n] || {};
   const svcSet = (c, n, o) => { const p = S.pcx(c.id); p.svc[n] = Object.assign(p.svc[n] || {}, o); };
   const startOf = (c, s) => svcO(c, s.n).start || (s.n === 'RemoteRegistry' && S.isServer(c) ? 'Automatic' : s.t);
@@ -145,7 +162,8 @@
   const SVCX = { Spooler: 'svc.row.spooler', Dnscache: 'svc.row.dns', Dhcp: 'svc.row.dhcp', wuauserv: 'svc.row.wu', WinRM: 'svc.row.winrm', W32Time: 'svc.row.time', Netlogon: 'svc.row.netlogon', gpsvc: 'svc.row.gp' };
   const svcX = s => SVCX[s.n] || (s.lock ? 'svc.row.critical' : 'svc.row');
   const dependents = (c, s) => svcList(c).filter(x => (x.deps || []).includes(s.n));
-  S.svc = { state: (c, n) => { const s = svcBy(n); return s ? stateOf(c, s) || 'Stopped' : null; }, list: svcList };
+  // set(c, name, { state: 'Running' | '' }) — used by the other tools to stop or start a service
+  S.svc = { state: (c, n) => { const s = svcBy(n); return s ? stateOf(c, s) || 'Stopped' : null; }, list: svcList, set: (c, n, o) => { if (n === 'Spooler' && o && 'state' in o) c.issues.spooler = !o.state; else svcSet(c, n, o); } };
 
   // What a start / stop really does, said in the Coach's words.
   const WHY = {
