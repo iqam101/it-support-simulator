@@ -60,30 +60,98 @@ Everyone's Update button will then offer 1.2.0.
 | **Active Directory** | Users, groups, computers and OUs: reset passwords, unlock accounts, group access, joiners, leavers, computer accounts. |
 | **Microsoft 365 admin center** | Licences, MFA, shared mailboxes, forwarding, admin roles, hybrid (synced vs cloud-only) accounts. |
 | **Terminal** | Real commands — `ipconfig`, `ping`, `nslookup`, `gpupdate`, `net user`, `Get-ADUser`, `Enter-PSSession` … — against the simulated network. |
+| **Outlook** | Your mailbox and the shared IT Helpdesk mailbox: requests by email, phishing reports, message headers. |
+| **Microsoft Teams** | Chat with users, call them, escalate to second line in the IT channels. |
+| **Quick Assist** | Remote control of a user's PC with their consent. The tools you open then run on *their* PC. |
+| **File Explorer** | Drives and shares, "Access denied", the Security tab, Effective Access, Previous Versions. |
+| **Settings** | Network, printers, apps, accounts and Windows Update of one PC. |
+| **Control Panel** | All 38 classic items in Category and icon views: Network Connections and IPv4 properties, Windows Defender Firewall, Programs and Features, Devices and Printers, Credential Manager, User Accounts, System Properties, Power, Sound and more. Opens from the same names as on a real PC (`control`, `ncpa.cpl`, `appwiz.cpl`, `sysdm.cpl`, `control printers`). |
+| **Task Manager** | Frozen programs, heavy processes, start-up apps, up time. |
+| **Services · Event Viewer · Device Manager** | Restart a service, read the logs for the cause, check drivers and hardware. |
+| **Entra admin center** | Sign-in logs, MFA methods, Conditional Access, devices. |
+| **Exchange admin center** | Mailbox permissions, message trace, mail flow rules, quarantine. |
+| **Intune admin center** | Device compliance, Sync / Restart / Wipe, BitLocker recovery keys. |
+| **Group Policy · DNS · DHCP** | The server consoles: GPO links and results, DNS records, scopes, leases and reservations. |
 | **Knowledge Base** | The team playbook: procedures and the reasons behind them. |
 | **Coach** (right-hand panel) | Hover or click anything for an explanation; after every change it explains what really happened. |
 
 XP and levels: resolving tickets (fewer hints = more XP), choosing the right priority and
 trying new commands earn XP. Higher levels unlock harder tickets.
 
+## Training mode
+
+**🎯 Start training** (top bar, Welcome page or the Training icon) starts a *shift*: the tickets
+received for the day (the open ones in your queue plus freshly generated practice cases), each
+broken down into tasks. You do the work in the real tools; the simulator ticks a task off the
+moment it sees it done in the simulated company.
+
+- **Three kinds of task:** must be done · 🔍 investigation (optional, earns marks) · 🛡 good
+  practice (must still be true when you resolve, for example "password left alone").
+- **Marks out of 100 per ticket:** 20 right priority · 45 fixed and resolved · 20 investigation
+  and good practice · 15 working without hints. The shift ends with a grade (A to D), a report
+  showing where the marks went, and bonus XP.
+- **Practise one topic** creates a single case of a chosen kind (lockout, forgotten password,
+  disabled account, VPN and share access, licence, MFA, shared mailbox, DNS, DHCP, print spooler,
+  Group Policy, Windows updates, camera, trust relationship, forwarding, compromised account,
+  leaver). The simulator really breaks that thing for a random person or PC, and **Withdraw**
+  puts it back.
+
+## AI coach (optional, OpenRouter)
+
+**✨ AI coach** (top bar) lets you paste your own [OpenRouter](https://openrouter.ai) API key and
+choose a model. With a key saved:
+
+- **AI-written cases:** the model writes a new ticket (fresh wording, person and red herrings)
+  around one of the faults above. The fault is still injected and checked by the simulator, so an
+  AI case is marked exactly like any other. One can join every training shift automatically.
+- **Ask the AI coach:** a button in every ticket opens a short chat that knows the ticket, its
+  task list and what you did last, and nudges rather than hands over the answer.
+
+Where the key goes: the page passes it once to the desktop program (`ai-main.js`), which stores
+it encrypted with your Windows account (Electron `safeStorage`) in the app's data folder and
+sends it only to `openrouter.ai`. The page cannot read it back. What is sent to the model is the
+fictional ticket, its task list, your recent actions inside the simulator and your question.
+The model's text is always shown as plain text and never run. OpenRouter bills you for usage;
+set a spending limit on the key.
+
+The AI features need the desktop program from version 1.2.0 (they are not in the browser
+preview, and an older `.exe` that only received a content update shows a "newer version needed"
+note instead).
+
 ## How the code is organised
 
 ```
-main.js              Electron window + updater
-preload.js           The update functions the page is allowed to call
+main.js              Electron window + updater + the AI handlers
+ai-main.js           OpenRouter side of the AI features: key storage and the two web requests
+preload.js           The update and AI functions the page is allowed to call
 app/index.html       Page layout
-app/css/style.css    All styling
+app/css/style.css    Styling of the desktop, Coach, AD, Microsoft 365, terminal, tickets
+app/css/apps*.css    Styling of the other programs (one file per group, as below)
 app/js/data.js       The simulated company + saved state
-app/js/explain.js    Every Coach explanation (add new ones here)
-app/js/app.js        Shell: navigation, Coach, dialogs, XP, dashboard
+app/js/explain.js    Coach explanations for the desktop, AD, Microsoft 365, terminal, tickets
+app/js/explain-*.js  Coach explanations for the other programs (add new ones here)
+app/js/icons.js      Drawn icons (inline SVG): Windows-style, web-portal style, program icons
+app/js/app.js        Training layer: Coach, dialogs, menus, notifications, XP, Welcome page
+app/js/desktop.js    The Windows desktop: app windows, taskbar, Start menu, desktop icons
 app/js/ad.js         Active Directory console
 app/js/m365.js       Microsoft 365 admin center
 app/js/terminal.js   Terminal and its commands
 app/js/tickets.js    Tickets and Knowledge Base articles
+app/js/apps-core.js  Shared by the programs below: extra saved state, "which PC is this window showing"
+app/js/apps-office.js  Outlook, Teams, Quick Assist
+app/js/apps-pc.js      File Explorer, Settings, Task Manager
+app/js/apps-admin.js   Services, Event Viewer, Device Manager
+app/js/apps-cloud.js   Entra, Exchange and Intune admin centers
+app/js/apps-server.js  Group Policy Management, DNS Manager, DHCP
+app/js/apps-cpl.js     Control Panel and its applets
+app/js/training.js   Training mode: fault library, practice cases, shifts, task lists, marking
+app/js/ai.js         AI settings dialog, AI-written cases, AI coach chat
 tools/               Dev helpers (release builder, browser preview server, key checker)
 ```
 
 To add a ticket, append an object to `Sim.TICKETS` in `tickets.js` — its `check()` function
-decides when the problem counts as fixed.
+decides when the problem counts as fixed. To add a practice case, add a fault to `FAULTS` in
+`training.js`: it says who it can happen to, how to break it, how to undo it, its tasks and the
+ticket text.
 
 Independent training simulation. Not affiliated with or endorsed by Microsoft.

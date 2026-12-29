@@ -1,0 +1,62 @@
+/* =============================================================================
+   apps-server.css — looks of the three server consoles.
+     gp-   Group Policy Management        dns-  DNS Manager        dh-  DHCP
+   The window frame, menu bar, toolbar, tree and list come from the shared
+   .mmc rules in style.css; this file only adds what those consoles need on top.
+   ============================================================================= */
+
+/* ---- shared by the three: a small bordered table inside a page or a dialog ---- */
+.gp-grid, .dns-grid, .dh-grid { border: 1px solid #a0a0a0; background: #fff; overflow: auto; max-height: 132px; margin: 4px 0 8px; }
+.gp-grid.tall, .dns-grid.tall, .dh-grid.tall { max-height: 300px; min-height: 96px; } .gp-grid.short { max-height: 84px; min-height: 62px; }
+.gp-grid table, .dns-grid table, .dh-grid table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.gp-grid th, .dns-grid th, .dh-grid th { position: sticky; top: 0; background: #fff; text-align: left; font-weight: 400; color: #4c607a; padding: 3px 8px; border-right: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5; white-space: nowrap; }
+.gp-grid td, .dns-grid td, .dh-grid td { padding: 3px 8px; white-space: nowrap; cursor: default; user-select: none; }
+.gp-grid td .ti, .dns-grid td .ti, .dh-grid td .ti { margin-right: 6px; vertical-align: -3px; }
+.gp-grid tr[data-id]:hover, .gp-grid tr[data-fs]:hover { background: #e5f3ff; } .gp-grid tr.sel { background: #cce8ff !important; }
+.gp-grid tr.off td { color: #8a8a8a; } .gp-grid tr.empty td, .dns-grid tr.empty td, .dh-grid tr.empty td { color: var(--mute); padding: 10px; white-space: normal; }
+.dns-dlg, .dh-dlg { min-height: 250px; } .dns-dlg textarea, .dh-dlg textarea { font-family: Consolas, monospace; font-size: 12px; resize: none; }
+.dns-dlg .pick-row, .dh-dlg .pick-row { font-size: 12px; } .dh-dlg .pick-list { height: 128px; }
+
+/* ---- Group Policy Management ------------------------------------------------- */
+.gp-mmc .mmc-main { grid-template-columns: 300px 1fr; }
+.tn.gp-off { color: #8a8a8a; } .tn.gp-off .ti { opacity: .55; }
+.gp-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: #fff; }
+.gp-head { display: flex; align-items: center; gap: 7px; padding: 7px 12px 5px; font-size: 13px; flex: none; } .gp-head span { color: #666; font-size: 12px; }
+.tabs.gp-tabs { flex: none; margin: 0; padding: 0 10px; top: 0; border-bottom: 1px solid #d9d9d9; } .gp-tabs button { margin-bottom: -1px; } .gp-tabs button.on { border-bottom: 1px solid #fff; }
+.gp-body { flex: 1; overflow: auto; padding: 10px 12px 14px; min-height: 0; }
+.gp-box { border: 1px solid #c8c8c8; margin: 0 0 10px; padding: 4px 10px 8px; min-width: 0; } .gp-box legend { padding: 0 4px; font-weight: 600; color: #1e395b; }
+.gp-box p, .gp-lead { margin: 4px 0; } .gp-box select, .gp-lead select, .gp-det select { padding: 2px 4px; border: 1px solid #7a7a7a; background: #fff; min-width: 190px; }
+.gp-box .inline { align-items: center; } .gp-box .btnrow .btn { min-width: 78px; }
+.gp-det { display: grid; gap: 7px; max-width: 620px; padding-top: 4px; } .gp-det > div { display: grid; grid-template-columns: 150px 1fr; align-items: baseline; }
+.gp-det span { color: #444; } .gp-det b { font-weight: 400; } .gp-comment { border: 1px solid #c8c8c8; min-height: 54px; padding: 4px 6px; display: block; }
+.gp-linked { display: flex; gap: 6px; align-items: flex-start; } .gp-linked .gp-grid { flex: 1; margin-top: 0; }
+.gp-arrows { display: grid; gap: 3px; flex: none; } .gp-arrows button { width: 24px; height: 24px; padding: 0; border: 1px solid #adadad; background: #f3f3f3; font-size: 11px; line-height: 1; } .gp-arrows button:hover { background: #e5f3ff; border-color: #0078d7; }
+.gp-note { display: flex; gap: 8px; align-items: flex-start; background: #eef5fd; border: 1px solid #b7d3f2; padding: 6px 9px; margin: 6px 0 8px; } .gp-note.warn { background: #fff8dc; border-color: #d5b74a; } .gp-note svg { flex: none; margin-top: 1px; }
+.gp-note code, .gp-info code { background: #f1f1f1; padding: 0 3px; font-family: Consolas, monospace; }
+.gp-info { padding: 22px 26px; max-width: 640px; overflow: auto; } .gp-info h3 { font-size: 17px; font-weight: 400; color: #1e395b; margin: 0 0 8px; } .gp-info p { margin: 0 0 10px; line-height: 1.5; color: #333; }
+.gp-none { color: #777; margin: 4px 0 10px 10px; font-style: italic; }
+/* the settings report and the Group Policy Results report */
+.gp-rep { border: 1px solid #b5c4d6; max-width: 860px; } .gp-rep-h { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; background: #1e4e8c; color: #fff; font-size: 13px; } .gp-rep-h span { font-size: 11.5px; opacity: .9; }
+.gp-rep > .gp-note { margin: 8px 10px; }
+.gp-rsec, .gp-rep h4 { background: #dbe5f1; border-top: 1px solid #b5c4d6; border-bottom: 1px solid #b5c4d6; padding: 4px 10px; margin: 0; font-size: 12px; font-weight: 600; color: #1e395b; }
+.gp-rep h5 { margin: 8px 10px 2px; font-size: 12px; font-weight: 600; color: #333; } .gp-rep .gp-grid { margin: 2px 10px 8px; max-height: none; }
+.gp-rgroup { margin: 6px 10px 10px; } .gp-rpath { font-weight: 600; color: #2a5a94; padding: 2px 0 3px; }
+.gp-rgroup table, .gp-kv { width: 100%; border-collapse: collapse; } .gp-rgroup th { text-align: left; font-weight: 600; background: #f3f6fa; border: 1px solid #d5dde8; padding: 2px 7px; }
+.gp-rgroup td { border: 1px solid #e1e6ee; padding: 2px 7px; vertical-align: top; } .gp-rgroup td:first-child { width: 52%; }
+.gp-kv { margin: 4px 10px 6px; width: calc(100% - 20px); } .gp-kv th { text-align: left; font-weight: 400; color: #555; width: 230px; padding: 2px 6px 2px 0; vertical-align: top; } .gp-kv td { padding: 2px 0; }
+/* Group Policy Management Editor */
+.gp-edwin .modal-body { padding: 8px 10px 4px; background: #f0f0f0; }
+.gp-ed { display: grid; grid-template-columns: 300px 1fr; height: 400px; border: 1px solid #a0a0a0; background: #fff; font-size: 12px; }
+.gp-ed-tree { border-right: 4px solid #f0f0f0; } .gp-ed-list td:last-child { white-space: nowrap; } .gp-ed-list tr[data-i]:hover, .gp-ed-list tr[data-ed]:hover { background: #e5f3ff; }
+.gp-setdlg { display: grid; grid-template-columns: 150px 1fr; gap: 14px; margin-bottom: 8px; } .gp-setdlg + label { margin-bottom: 2px; }
+.gp-wiz h4 { margin: 0 0 4px; font-size: 13px; } .gp-wiz { min-height: 200px; } .gp-wiz .summary { line-height: 1.7; }
+
+/* ---- DNS Manager -------------------------------------------------------------- */
+.dns-mmc .mmc-main { grid-template-columns: 270px 1fr; }
+.dns-mmc .mmc-list td:last-child { white-space: nowrap; }
+.mmc-list tr.dns-stale td { color: #9a6200; } .mmc-list tr.dns-stale td:last-child::after { content: '  — stale'; font-style: italic; }
+
+/* ---- DHCP --------------------------------------------------------------------- */
+.dh-mmc .mmc-main { grid-template-columns: 300px 1fr; }
+.dh-mmc .mmc-list td:last-child { white-space: nowrap; }
+.dh-mmc .mmc-list td .bad { font-weight: 400; }

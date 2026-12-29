@@ -37,6 +37,19 @@
     return { pos, named };
   }
 
+  // ---- starting another program from the command line ----------------------
+  // Where it opens depends on where this PowerShell is running: on your own PC, on a
+  // user's PC (opened through Quick Assist) or inside a remote session, which has no screen.
+  function launch(app, typed) {
+    const here = H(), name = S.APPS[app].name;
+    if (T.remote) { err(`${typed} : This is a remote PowerShell session on ${here.name}. It has no desktop, so a program with a window cannot be shown.`); dim(`# Type "exit" first to run it on ${S.obj(T.host).name}, or use commands here (Get-Service, Restart-Service, gpupdate …).`); return; }
+    if (T.host !== S.MYPC) {
+      if (S.RSAT.includes(app)) return err(`${typed} : The term '${typed}' is not recognized. The server administration tools (RSAT) are only installed on your IT workstation, not on ${here.name}.`);
+      if (S.PC_TOOLS.includes(app)) { const q = S.qaSession && S.qaSession(); dim(`# Opening ${name} on ${here.name}…`); return S.openOn(app, here.id, q && q.desk ? 'desk' : 'qa'); }
+    }
+    dim(`# Opening ${name}…`); S.go(app);
+  }
+
   // ---- name resolution and reachability ------------------------------------
   function resolve(name) {
     const c = H(), n = String(name).toLowerCase();
@@ -44,8 +57,10 @@
     if (c.issues.dhcp) return null;                                       // no network = no DNS
     const short = n.replace('.' + S.DOMAIN, '');
     if (c.issues.dns && short === 'intranet') return { ip: '10.10.0.99', fqdn: 'intranet.' + S.DOMAIN, stale: true };   // stale cached record
-    const pc = S.findComputer(short);
-    if (pc) return { ip: pc.ip, fqdn: pc.name.toLowerCase() + '.' + S.DOMAIN };
+    const pc = S.findComputer(short), dns = S.state.ext && S.state.ext.dns;
+    if (pc && !(dns && dns.gone && dns.gone.includes(pc.id))) return { ip: pc.ip, fqdn: pc.name.toLowerCase() + '.' + S.DOMAIN };
+    const rec = S.dnsExtra && S.dnsExtra(short);                           // records added or changed in DNS Manager
+    if (rec) return { ip: rec, fqdn: short.includes('.') ? short : short + '.' + S.DOMAIN };
     if (S.HOSTS[n]) return { ip: S.HOSTS[n], fqdn: short === 'intranet' ? 'intranet.' + S.DOMAIN : n };
     return null;
   }
@@ -101,8 +116,9 @@
         ['REMOTE', 'Enter-PSSession <computer>', 'exit'],
         ['ACCOUNTS', 'net user [<name> /domain]', 'net accounts', 'Get-ADUser <name> [-Properties *]', 'Get-ADUser -Filter *', 'Search-ADAccount -LockedOut', 'Unlock-ADAccount <name>', 'Set-ADAccountPassword <name> -Reset', 'Set-ADUser <name> -ChangePasswordAtLogon $true', 'Disable-ADAccount <name>', 'Enable-ADAccount <name>'],
         ['GROUPS & COMPUTERS', 'Get-ADGroupMember "<group>"', 'Add-ADGroupMember "<group>" -Members <name>', 'Remove-ADGroupMember "<group>" -Members <name>', 'Get-ADPrincipalGroupMembership <name>', 'Get-ADComputer <name>', 'Get-ADComputer -Filter *'],
-        ['OTHER', 'cls', 'help']].forEach(g => { out(g[0], 'head'); g.slice(1).forEach(c => out('  ' + c)); out(''); });
-        dim('# Tip: click any command in the cheat sheet on the right to type it for you. Up-arrow recalls earlier commands.');
+        ['OPEN A PROGRAM', 'dsa.msc · gpmc.msc · dnsmgmt.msc · dhcpmgmt.msc', 'services.msc · eventvwr.msc · devmgmt.msc · taskmgr · explorer · ms-settings:', 'notepad', 'start <address>      e.g.  start https://admin.microsoft.com'],
+        ['OTHER', 'cls', 'help', 'exit      (closes this window)']].forEach(g => { out(g[0], 'head'); g.slice(1).forEach(c => out('  ' + c)); out(''); });
+        dim('# Tip: click any command in the cheat sheet (the Notepad window) to type it for you. Up-arrow recalls earlier commands.');
       }
     },
     cls: { x: 't.c.help', run() { T.lines = []; } },
@@ -116,6 +132,10 @@
         if (sw === '/flushdns') { const was = c.issues.dns; c.issues.dns = false; out(''); out('Windows IP Configuration'); out(''); out('Successfully flushed the DNS Resolver Cache.'); S.explain('t.c.flushdns', true); S.did(`Flushed DNS cache on ${c.name}`, `<p>Windows remembers (caches) name-to-IP answers so it does not have to ask the DNS server every time. <code>/flushdns</code> throws that memory away, so the next lookup asks the DNS server for a fresh answer.</p>${was ? '<p>✅ This PC had a <b>stale record</b> for the intranet (the server moved to a new IP address). It will now find the correct address.</p>' : '<p>There was nothing wrong with this PC\'s cache, so nothing visible changes — but it is a harmless first step.</p>'}`); changed(); return 'done'; }
         if (sw === '/displaydns') { out(''); out('Windows IP Configuration'); out(''); [['intranet.' + S.DOMAIN, c.issues.dns ? '10.10.0.99' : '10.10.0.30'], ['bw-fs01.' + S.DOMAIN, '10.10.0.20'], ['outlook.office365.com', '52.97.133.194']].forEach(r => { out('    ' + r[0]); out('    ----------------------------------------'); out('    Record Name . . . . . : ' + r[0]); out('    Record Type . . . . . : 1'); out('    A (Host) Record . . . : ' + r[1]); out(''); }); S.explain('t.c.flushdns', true); return 'done'; }
         if (sw === '/release') { c.issues.dhcp = true; ipconfig(false); S.explain('t.c.renew', true); if (T.remote) { T.remote = null; err('The remote session was lost: the remote PC no longer has an IP address.'); dim('# You released the address of the PC you were connected to. Sit at that PC and run ipconfig /renew.'); } changed(); return 'done'; }
+        if (sw === '/renew' && S.dhcpUp && !S.dhcpUp(c)) {    // the scope was deactivated, or the server unauthorized, in the DHCP console
+          c.issues.dhcp = true; out(''); out('Windows IP Configuration'); out(''); err('An error occurred while renewing interface Ethernet : unable to contact your DHCP server. Request has timed out.');
+          dim('# No DHCP server answered. Check the DHCP console on BW-DC01: is the server authorized, and is the scope for this network active?'); S.explain('t.c.renew', true); changed(); return 'done';
+        }
         if (sw === '/renew') { const was = c.issues.dhcp; c.issues.dhcp = false; ipconfig(false); S.explain('t.c.renew', true); S.did(`Renewed IP address on ${c.name}`, `<p>The PC broadcast a DHCP request and the DHCP server (BW-DC01) leased it the address <code>${c.ip}</code> along with the gateway and DNS server addresses.</p>${was ? '<p>✅ Before this, the PC had a <b>169.254.x.x</b> address (APIPA) — the address Windows gives itself when it cannot reach a DHCP server. With a 169.254 address a PC can talk to nothing useful.</p>' : ''}<p>If /renew had failed, the next things to check are: cable or Wi-Fi connected? right network/VLAN? is the DHCP server up and does it have free addresses?</p>`); changed(); return 'done'; }
         err('Error: unrecognized or incomplete command line.');
       }
@@ -145,11 +165,14 @@
         if (!t) return err('Usage: nslookup <name>');
         if (H().issues.dhcp) { out('DNS request timed out.'); out('    timeout was 2 seconds.'); return out("*** Can't find server name for address 10.10.0.10: Timed out"); }
         out('Server:  bw-dc01.' + S.DOMAIN); out('Address:  10.10.0.10'); out('');
-        const n = t.toLowerCase(), short = n.replace('.' + S.DOMAIN, ''), pc = S.findComputer(short);
-        const ip = pc ? pc.ip : S.HOSTS[n];   // nslookup asks the DNS server directly — it ignores the local cache
+        const n = t.toLowerCase(), short = n.replace('.' + S.DOMAIN, ''), dns = S.state.ext && S.state.ext.dns;
+        let pc = S.findComputer(short);
+        if (pc && dns && dns.gone && dns.gone.includes(pc.id)) pc = null;          // its record was deleted in DNS Manager
+        const extra = !pc && S.dnsExtra && S.dnsExtra(short);                     // a record added in DNS Manager
+        const ip = pc ? pc.ip : extra || S.HOSTS[n];   // nslookup asks the DNS server directly — it ignores the local cache
         if (!ip) return out(`*** bw-dc01.${S.DOMAIN} can't find ${t}: Non-existent domain`);
         if (!internal(ip)) out('Non-authoritative answer:');
-        out('Name:    ' + (pc ? pc.name.toLowerCase() + '.' + S.DOMAIN : short === 'intranet' ? 'intranet.' + S.DOMAIN : n)); out('Address:  ' + ip); out('');
+        out('Name:    ' + (pc ? pc.name.toLowerCase() + '.' + S.DOMAIN : extra || short === 'intranet' ? short + '.' + S.DOMAIN : n)); out('Address:  ' + ip); out('');
       }
     },
 
@@ -235,7 +258,20 @@
         dim(`# Remote session opened on ${c.name}${u ? ' (' + u.display + "'s PC)" : ''}. Commands now run THERE. Type "exit" to come back.`);
       }
     },
-    exit: { x: 't.c.pssession', run() { if (T.remote) { dim(`# Closed remote session to ${S.obj(T.remote).name}.`); T.remote = null; } else dim('# No remote session is open. (In the real world this would close the window.)'); } },
+    // exit leaves a remote session; with none open it closes the PowerShell window, as it really does
+    exit: { x: 't.c.pssession', run() { if (T.remote) { dim(`# Closed remote session to ${S.obj(T.remote).name}.`); T.remote = null; } else { S.closeWin('term'); return 'done'; } } },
+
+    // ---- Starting other programs from the command line ---------------------------
+    'dsa.msc': { x: 't.c.launch', run() { launch('ad', 'dsa.msc'); } },
+    notepad: { x: 't.c.launch', run() { dim('# Opening Notepad…'); S.go('notes'); } },
+    start: {
+      x: 't.c.launch', run(a, tok) {
+        const t = tok.slice(1).join(' '), app = S.appFor(t);
+        if (!t) return err('start : Say what to open, e.g.  start https://admin.microsoft.com');
+        if (!app) return err(`start : The simulator cannot open '${t}'. Try: services.msc · taskmgr · gpmc.msc · https://admin.microsoft.com · https://entra.microsoft.com · https://servicedesk.${S.MAIL}`);
+        launch(app, t);
+      }
+    },
 
     // ---- ActiveDirectory module ------------------------------------------------
     'get-aduser': {
@@ -339,6 +375,7 @@
   };
   // Aliases
   C.clear = C['clear-host'] = C.cls; C['get-help'] = C['?'] = C.help; C['exit-pssession'] = C.exit;
+  C['start-process'] = C.saps = C.start; C.dsa = C['dsa.msc'];
   C['resolve-dnsname'] = C.nslookup; C.tnc = C['test-netconnection'];
   C['start-service'] = C['stop-service'] = C['restart-service'];
   C['disable-adaccount'] = C['enable-adaccount']; C['remove-adgroupmember'] = C['add-adgroupmember'];
@@ -359,6 +396,10 @@
     T.hist.push(line); T.hidx = T.hist.length;
     const tokens = (line.match(/"[^"]*"|'[^']*'|\S+/g) || []).map(t => t.replace(/^["']|["']$/g, ''));
     const name = tokens[0].toLowerCase().replace(/\.exe$/, ''), cmd = C[name];
+    // A program name typed on its own (services.msc, taskmgr, explorer …) starts that program, as on a real PC.
+    // "control" may be followed by the page to open: control printers, control userpasswords2 …
+    const prog = tokens.length === 1 || name === 'control' ? tokens.join(' ') : '';
+    if (!cmd && prog && S.appFor(prog) && S.appFor(prog) !== 'term') { curCmd = tokens[0]; launch(S.appFor(prog), prog); S.explain('t.c.launch', true); return; }
     if (!cmd) { err(`${tokens[0]} : The term '${tokens[0]}' is not recognized as the name of a cmdlet, function, script file, or operable program.`); dim('# Type "help" to see the commands this simulator understands.'); return; }
     curCmd = tokens[0];
     const res = cmd.run(parse(tokens.slice(1)), tokens);
@@ -366,6 +407,7 @@
     // Small reward the first time each command is used
     const g = S.state.game; g.cmds = g.cmds || {};
     const key = Object.keys(C).find(k => C[k] === cmd);
+    if (S.onAct) { S.onAct('cmd:' + key, H().id); if (name !== key) S.onAct('cmd:' + name, H().id); }   // training mode notes which commands you ran, and on which PC
     if (!g.cmds[key] && key !== 'cls' && key !== 'help' && key !== 'exit') { g.cmds[key] = 1; S.addXp(5, `— new command learned: ${tokens[0]}`); }
   }
 
@@ -377,25 +419,24 @@
     ['Fix this PC', [['gpupdate /force', 'Re-apply Group Policy now', 't.c.gpupdate'], ['gpresult /r', 'Which policies and groups apply?', 't.c.gpresult'], ['Get-Service Spooler', 'Is the print service running?', 't.c.service'], ['Restart-Service Spooler', 'Restart the print service', 't.c.service'], ['Test-ComputerSecureChannel', 'Is domain trust healthy?', 't.c.securechannel'], ['Test-ComputerSecureChannel -Repair', 'Repair broken domain trust', 't.c.securechannel']]],
     ['Work on another PC', [['Enter-PSSession BW-LT-003', 'Open a remote session', 't.c.pssession'], ['exit', 'Close the remote session', 't.c.pssession'], ['hostname', 'Which PC am I on?', 't.c.hostname'], ['whoami', 'Which account am I using?', 't.c.whoami']]],
     ['User accounts', [['Search-ADAccount -LockedOut', 'Who is locked out right now?', 't.c.search'], ['Get-ADUser lchen -Properties *', 'Everything about one user', 't.c.getaduser'], ['net user lchen /domain', 'Quick account summary', 't.c.netuser'], ['Unlock-ADAccount lchen', 'Unlock an account', 't.c.unlock'], ['Set-ADAccountPassword smartin -Reset', 'Reset a password', 't.c.setpw'], ['Set-ADUser smartin -ChangePasswordAtLogon $true', 'Force a password change', 't.c.setaduser'], ['Disable-ADAccount ebrooks', 'Disable an account', 't.c.enable'], ['net accounts', 'Show the password & lockout policy', 't.c.netaccounts']]],
-    ['Groups and computers', [['Get-ADGroupMember "Finance-Share-RW"', 'Who is in a group?', 't.c.groupmember'], ['Add-ADGroupMember "Finance-Share-RW" -Members hlee', 'Add someone to a group', 't.c.groupmember'], ['Get-ADPrincipalGroupMembership hlee', 'Which groups is a user in?', 't.c.principal'], ['Get-ADComputer -Filter *', 'List every domain computer', 't.c.getadcomputer']]]
+    ['Groups and computers', [['Get-ADGroupMember "Finance-Share-RW"', 'Who is in a group?', 't.c.groupmember'], ['Add-ADGroupMember "Finance-Share-RW" -Members hlee', 'Add someone to a group', 't.c.groupmember'], ['Get-ADPrincipalGroupMembership hlee', 'Which groups is a user in?', 't.c.principal'], ['Get-ADComputer -Filter *', 'List every domain computer', 't.c.getadcomputer']]],
+    ['Open other programs', [['dsa.msc', 'Active Directory Users and Computers', 't.c.launch'], ['gpmc.msc', 'Group Policy Management', 't.c.launch'], ['dnsmgmt.msc', 'DNS Manager', 't.c.launch'], ['dhcpmgmt.msc', 'DHCP', 't.c.launch'], ['services.msc', 'Services on this PC', 't.c.launch'], ['eventvwr.msc', 'Event Viewer on this PC', 't.c.launch'], ['devmgmt.msc', 'Device Manager on this PC', 't.c.launch'], ['taskmgr', 'Task Manager', 't.c.launch'], ['ms-settings:', 'Windows Settings', 't.c.launch'], ['start https://admin.microsoft.com', 'Microsoft 365 admin center in the browser', 't.c.launch'], ['start https://entra.microsoft.com', 'Entra admin center (sign-in logs, MFA)', 't.c.launch'], ['cls', 'Clear the screen', 't.c.help']]]
   ];
 
   S.views.term = {
     render(root) {
       const pcs = S.all('computer').filter(c => c.parent === 'bw-ws' || c.id === S.MYPC);
-      root.innerHTML = `
-      <div class="term-wrap">
-        <div class="term">
-          <div class="term-bar" data-x="t.window"><span>⌨️ Windows PowerShell</span><em>simulation</em><span class="grow"></span>
-            <label data-x="t.session">Sitting at: <select id="term-host">${pcs.map(c => { const u = S.obj(c.user); return `<option value="${c.id}" ${T.host === c.id ? 'selected' : ''}>${h(c.name)}${c.id === S.MYPC ? ' — your PC' : u ? ' — ' + h(u.display) : ''}</option>`; }).join('')}</select></label>
-            <button id="term-clear" data-x="t.c.help">Clear</button></div>
+      const typed = (S.$('#term-input') || {}).value || '';   // keep a half-typed command when the window is redrawn
+      root.innerHTML = S.frame.win({
+        icon: S.ic('ps'), title: 'Administrator: Windows PowerShell', x: 't.window', cls: 'ps', body: `<div class="term">
+          <div class="term-bar"><label data-x="t.session">Sitting at: <select id="term-host">${pcs.map(c => { const u = S.obj(c.user); return `<option value="${c.id}" ${T.host === c.id ? 'selected' : ''}>${h(c.name)}${c.id === S.MYPC ? ' — your PC' : u ? ' — ' + h(u.display) : ''}</option>`; }).join('')}</select></label><span class="grow"></span>
+            <button id="term-notes" data-x="t.cheat">Cheat sheet</button><button id="term-clear" data-x="t.c.help">Clear</button></div>
           <div class="term-out" id="term-out"></div>
-        </div>
-        <div class="cheat" data-scroll="cheat" data-x="t.cheat"><h3>Command cheat sheet</h3><p>Click a command to type it, then press Enter. Hover to learn what it does.</p>
-          ${CHEAT.map(g => `<h4>${g[0]}</h4>${g[1].map(c => `<button data-cmd="${h(c[0])}" data-x="${c[2]}"><code>${h(c[0])}</code><span>${h(c[1])}</span></button>`).join('')}`).join('')}</div>
-      </div>`;
-      if (!T.lines.length) { dim('Windows PowerShell (simulated) — Brightwave Logistics'); dim('Type "help" for the list of commands, or click one in the cheat sheet. Nothing here can damage a real computer.'); out(''); }
+        </div>` });
+      if (!T.lines.length) { out('Windows PowerShell'); out('Copyright (C) Microsoft Corporation. All rights reserved.'); out(''); dim('# Simulated: nothing here can damage a real computer. Type "help" for the commands, or click one in the cheat sheet.'); out(''); }
       draw();
+      if (typed) S.$('#term-input').value = typed;
+      S.$('#term-notes').onclick = () => S.go('notes');
       S.$('#term-out').onclick = () => { if (!getSelection().toString()) focus(); };
       S.$('#term-clear').onclick = () => { T.lines = []; draw(); };
       S.$('#term-host').onchange = e => {
@@ -404,7 +445,21 @@
         out(''); dim(`— You are now at the keyboard of ${c.name}${c.id === S.MYPC ? ' (your own IT workstation)' : u ? ' (' + u.display + "'s PC, logged on with your admin account)" : ''} —`);
         draw();
       };
-      S.$$('.cheat button', root).forEach(b => b.onclick = () => { const i = S.$('#term-input'); i.value = b.dataset.cmd; i.focus(); });
+    },
+    // Closing the window ends the session: the next PowerShell starts with an empty screen.
+    closed() { T.lines = []; T.remote = null; T.pending = null; }
+  };
+
+  // The cheat sheet is a text file open in Notepad. Click a line to type it into PowerShell.
+  S.views.notes = {
+    render(root) {
+      root.innerHTML = S.frame.win({
+        icon: S.app('notes', 16), title: 'PowerShell cheat sheet.txt - Notepad', x: 't.cheat', body: `<div class="npad">
+          <div class="npad-menu"><span>File</span><span>Edit</span><span>Format</span><span>View</span><span>Help</span></div>
+          <div class="npad-body" data-scroll="cheat"><p># Click a command to type it into PowerShell, then press Enter.</p><p># Point at one to learn what it does.</p>
+            ${CHEAT.map(g => `<h4># ---- ${h(g[0])} ----</h4>${g[1].map(c => `<button data-cmd="${h(c[0])}" data-x="${c[2]}"><code>${h(c[0])}</code><span># ${h(c[1])}</span></button>`).join('')}`).join('')}</div>
+          <div class="npad-status"><span>Ln 1, Col 1</span><span>100%</span><span>Windows (CRLF)</span><span>UTF-8</span></div></div>` });
+      S.$$('.npad-body button', root).forEach(b => b.onclick = () => { S.go('term'); const i = S.$('#term-input'); if (i) { i.value = b.dataset.cmd; i.focus(); } });
     }
   };
 
@@ -420,7 +475,7 @@
       else if (e.key === 'Tab') { e.preventDefault(); const m = Object.keys(C).filter(k => k.startsWith(i.value.toLowerCase())); if (i.value && m.length === 1) i.value = m[0] + ' '; }
     };
     o.scrollTop = o.scrollHeight;
-    i.focus();
+    if (S.view === 'term') i.focus();     // only take the keyboard when PowerShell is the window in front
   }
 
   // Used by tickets: open the terminal already "sitting at" a given PC.

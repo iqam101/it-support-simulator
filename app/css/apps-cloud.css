@@ -1,0 +1,124 @@
+/* =============================================================================
+   apps-cloud.css — the Entra, Exchange and Intune admin portals.
+
+   The three portals reuse the Microsoft 365 admin center's building blocks
+   (.m3-top, .m3-nav, .m3-table, .m3-cmd, .m3-tabs, .mbar, .banner, .fsec …)
+   from style.css. This file only adds what is different:
+     cp-  the chrome and pieces all three portals share
+     en-  Microsoft Entra      ex-  Exchange      it-  Intune
+   ============================================================================= */
+
+/* ---- shared portal chrome -------------------------------------------------- */
+.cp { flex: 1; min-height: 0; height: 100%; overflow: hidden; }
+.cp-body { flex: 1; display: flex; min-height: 0; position: relative; }
+.cp .m3-top b { letter-spacing: .1px; }
+
+/* each portal has its own header colour, as the real ones do */
+.cp-entra .m3-top { background: #0b2a4a; }
+.cp-exchange .m3-top { background: #0f6cbd; }
+.cp-intune .m3-top { background: #173a5e; }
+.cp-entra .m3-search, .cp-intune .m3-search { background: #e6edf5; }
+.cp-exchange .m3-search { background: #d6e8f8; }
+.cp-exchange .m3-org { color: #e3f0fb; }
+
+.cp .m3-nav button.m3-navh.on { background: #e1dfdd; }
+.cp .m3-cmd button:disabled, .cp .factions > button:disabled { opacity: .42; cursor: default; }
+.cp .m3-page h1 { margin-bottom: 4px; }
+.cp .m3-table td code, .cp code { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; background: #f3f2f1; padding: 1px 5px; border-radius: 3px; }
+.cp .m3-in select { height: 28px; max-width: 190px; }
+.cp .st.bad svg { color: var(--bad); }
+.cp .mbar .lnk { font-size: 12.5px; white-space: nowrap; }
+.cp .mrow .st { font-size: 12px; white-space: nowrap; }
+.cp .m3-table .ava.sm svg, .cp .mrow .ava.sm svg { display: block; }
+
+/* side panel: a little wider than Microsoft 365's when it holds a log entry */
+.cp-fly { z-index: 5; }
+.cp-fly.cp-wide { width: min(620px, 94%); }
+.cp-fh { font-size: 19px; font-weight: 600; margin: 0 34px 8px 0; line-height: 1.3; }
+.cp-fly .m3-table th, .cp-fly .m3-table td { padding: 7px 8px; font-size: 12.5px; }
+.cp-fly .m3-tabs { flex-wrap: wrap; } .cp-fly .m3-tabs button { padding: 7px 9px; }
+
+/* page heading with an avatar (a user's page, a device's page) */
+.cp-head { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.cp-head h1 { margin: 0; } .cp-head p { font-size: 12.5px; }
+.cp-h3 { font-size: 14.5px; font-weight: 600; margin: 18px 0 6px; display: flex; align-items: center; }
+.cp-note { color: #605e5c; margin: 6px 0 10px; max-width: 800px; }
+.cp-mono { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; }
+.cp-doc { background: #fff; border: 1px solid #e1dfdd; border-radius: 4px; padding: 10px 12px; margin-top: 6px; font-size: 12.5px; }
+.cp-doc:empty { display: none; } .cp-doc p { margin-bottom: 6px; } .cp-doc ul { margin: 6px 0 0 18px; } .cp-doc li { margin-bottom: 3px; }
+.cp-risk { background: #fde7e9; color: #a80000; margin-left: 4px; }
+
+/* "label: value" facts */
+.cp-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 0 28px; margin: 6px 0 4px; }
+.cp-kv > div { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f1f0ef; min-width: 0; }
+.cp-kv dt { flex: 0 0 150px; color: #605e5c; font-size: 12.5px; }
+.cp-kv dd { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.cp-fly .cp-kv { grid-template-columns: 1fr; } .cp-fly .cp-kv dt { flex-basis: 138px; }
+.m3-card .cp-kv { grid-template-columns: 1fr; } .m3-card .cp-kv dt { flex-basis: 128px; }
+.modal .cp-kv { grid-template-columns: 1fr; margin-top: 10px; }
+
+/* number tiles on a home page */
+.cp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 14px 0 2px; }
+.cp-tile { display: block; text-align: left; background: #fff; border: 0; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1.6px 3.6px rgba(0, 0, 0, .13), 0 0 1px rgba(0, 0, 0, .1); }
+.cp-tile:hover { box-shadow: 0 3px 8px rgba(0, 0, 0, .18); }
+.cp-tile b { display: block; font-size: 26px; font-weight: 600; color: var(--accent); line-height: 1.15; }
+.cp-tile span { color: #605e5c; font-size: 12.5px; }
+
+/* on/off switch */
+.cp-sw { display: inline-block; vertical-align: middle; width: 38px; height: 20px; border-radius: 10px; border: 1px solid #605e5c; background: #fff; padding: 0; position: relative; margin-right: 6px; }
+.cp-sw i { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #605e5c; transition: left .12s; }
+.cp-sw.on { background: var(--accent); border-color: var(--accent); } .cp-sw.on i { left: 21px; background: #fff; }
+
+/* a choice of three (On / Off / Report-only) */
+.cp-seg { display: inline-flex; border: 1px solid #8a8886; border-radius: 4px; overflow: hidden; margin: 6px 0 10px; }
+.cp-seg button { border: 0; background: #fff; padding: 6px 16px; border-right: 1px solid #8a8886; } .cp-seg button:last-child { border-right: 0; }
+.cp-seg button:hover { background: #f3f2f1; } .cp-seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+
+/* horizontal bar chart */
+.cp-bars > div { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 12.5px; }
+.cp-bars span { flex: 0 0 118px; } .cp-bars em { flex: 0 0 34px; text-align: right; font-style: normal; color: #605e5c; }
+.cp-bars i { flex: 1; height: 10px; background: #edebe9; border-radius: 5px; overflow: hidden; }
+.cp-bars b { display: block; height: 100%; background: #107c10; border-radius: 5px; }
+.cp-bars b.bad { background: #c50f1f; } .cp-bars b.warn { background: #eaa300; }
+
+/* ---- Microsoft Entra ------------------------------------------------------- */
+.cp-entra .m3-table td .chip { vertical-align: middle; }
+.en-sep { height: 1px; background: #edebe9; margin: 12px 0; }
+
+/* ---- Exchange -------------------------------------------------------------- */
+.ex-form { margin: 10px 0 6px; max-width: 900px; }
+.ex-fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px 16px; margin-bottom: 12px; }
+.ex-fgrid label { display: block; font-size: 12.5px; font-weight: 600; color: #323130; }
+.ex-fgrid input, .ex-fgrid select { display: block; width: 100%; margin-top: 4px; padding: 6px 8px; border: 1px solid #b3b3b3; border-bottom-color: #616161; border-radius: 4px; background: #fff; font-weight: 400; }
+.ex-fgrid input:focus, .ex-fgrid select:focus { outline: 0; border-bottom: 2px solid var(--accent); padding-bottom: 5px; }
+.ex-form .btnrow { margin-bottom: 10px; }
+
+/* mailbox usage meter */
+.ex-meter { height: 10px; background: #edebe9; border-radius: 5px; overflow: hidden; margin: 6px 0 8px; }
+.ex-meter i { display: block; height: 100%; background: var(--accent); } .ex-meter.bad i { background: #c50f1f; }
+
+/* message events timeline */
+.ex-tl { border-left: 2px solid #c8c6c4; margin: 8px 0 4px 6px; padding-left: 16px; }
+.ex-tl > div { position: relative; padding: 0 0 14px; }
+.ex-tl > div::before { content: ''; position: absolute; left: -22px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #107c10; box-shadow: 0 0 0 2px #fff; }
+.ex-tl > div.warn::before { background: #eaa300; } .ex-tl > div.bad::before { background: #c50f1f; }
+.ex-tl time { display: block; font-size: 11.5px; color: #605e5c; }
+.ex-tl b { display: block; } .ex-tl span { display: block; font-size: 12.5px; color: #323130; overflow-wrap: anywhere; }
+
+/* quarantined message preview */
+.ex-prev { background: #fff; border: 1px solid #c8c6c4; border-radius: 4px; padding: 12px 14px; margin: 6px 0 10px; font-family: 'Segoe UI', sans-serif; font-size: 12.5px; white-space: pre-wrap; max-height: 240px; overflow: auto; }
+
+/* ---- Intune ---------------------------------------------------------------- */
+.it-acts { gap: 0 2px; } .it-acts button { padding: 6px 8px; font-size: 12.5px; }
+.it-key { font-size: 13px !important; font-weight: 700; letter-spacing: .3px; background: #fff4ce !important; padding: 4px 8px !important; user-select: all; }
+
+/* ---- narrow windows -------------------------------------------------------- */
+@container (max-width: 860px) {
+  .cp-kv { grid-template-columns: 1fr; }
+  .cp .m3-page > .m3-table th:nth-child(n+6), .cp .m3-page > .m3-table td:nth-child(n+6) { display: none; }
+}
+@container (max-width: 560px) {
+  .cp .m3-page > .m3-table th:nth-child(n+4), .cp .m3-page > .m3-table td:nth-child(n+4) { display: none; }
+  .cp-kv dt { flex-basis: 112px; }
+  .cp-bars span { flex-basis: 90px; }
+}

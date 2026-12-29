@@ -6,6 +6,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IT Support Simulator</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/apps.css">
+<link rel="stylesheet" href="css/apps-admin.css">
+<link rel="stylesheet" href="css/apps-cloud.css">
+<link rel="stylesheet" href="css/apps-server.css">
+<link rel="stylesheet" href="css/apps-cpl.css">
+<link rel="stylesheet" href="css/training.css">
 </head>
 <body>
 
@@ -15,22 +21,17 @@
   <div class="co" data-x="shell.company">Brightwave Logistics <span>· signed in as <b>Alex Morgan</b>, IT Support Specialist</span></div>
   <div id="active-ticket"></div>
   <div id="xp" data-x="shell.xp"></div>
+  <button id="btn-train" class="top-btn train" data-x="trn.start">🎯 Start training</button>
+  <button id="btn-ai" class="top-btn" data-x="ai.button">✨ AI coach</button>
   <button id="btn-update" class="top-btn" data-x="shell.update">⬆ Update <span id="app-version"></span></button>
   <button id="btn-reset" class="top-btn" data-x="shell.reset">↺ Reset simulation</button>
 </header>
 
-<!-- Left rail: the tools on your "work PC" -->
-<nav id="rail">
-  <button data-view="home" data-x="rail.home"><i>🏠</i><span>Dashboard</span></button>
-  <button data-view="tickets" data-x="rail.tickets"><i>🎫</i><span>Service Desk</span><b id="badge-tickets"></b></button>
-  <button data-view="ad" data-x="rail.ad"><i>🗂️</i><span>Active Directory</span></button>
-  <button data-view="m365" data-x="rail.m365"><i>☁️</i><span>Microsoft 365</span></button>
-  <button data-view="term" data-x="rail.term"><i>⌨️</i><span>Terminal</span></button>
-  <button data-view="kb" data-x="rail.kb"><i>📚</i><span>Knowledge Base</span></button>
-</nav>
-
-<!-- The simulated tool you currently have open -->
+<!-- The desktop of your work PC. Every tool opens here as a window (see js/desktop.js) -->
 <main id="stage"></main>
+
+<!-- The Windows taskbar: Start, search, the pinned and running programs, the clock -->
+<div id="taskbar" data-x="shell.taskbar"></div>
 
 <!-- Coach: explains whatever you point at or click, and what your last action really did -->
 <aside id="coach">
@@ -48,12 +49,29 @@
 <div id="toasts"></div>
 
 <script src="js/data.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/explain.js"></script>
+<script src="js/explain-apps.js"></script>
+<script src="js/explain-admin.js"></script>
+<script src="js/explain-cloud.js"></script>
+<script src="js/explain-server.js"></script>
+<script src="js/explain-cpl.js"></script>
+<script src="js/explain-training.js"></script>
 <script src="js/app.js"></script>
+<script src="js/desktop.js"></script>
+<script src="js/apps-core.js"></script>
 <script src="js/ad.js"></script>
 <script src="js/m365.js"></script>
 <script src="js/terminal.js"></script>
 <script src="js/tickets.js"></script>
+<script src="js/apps-office.js"></script>
+<script src="js/apps-pc.js"></script>
+<script src="js/apps-admin.js"></script>
+<script src="js/apps-cloud.js"></script>
+<script src="js/apps-server.js"></script>
+<script src="js/apps-cpl.js"></script>
+<script src="js/training.js"></script>
+<script src="js/ai.js"></script>
 <script src="js/boot.js"></script>
 </body>
 </html>

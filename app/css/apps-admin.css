@@ -1,0 +1,77 @@
+/* =============================================================================
+   apps-admin.css — Services, Event Viewer and Device Manager (js/apps-admin.js).
+   They are classic Windows consoles, so they reuse the .mmc look of the Active
+   Directory console from style.css; only what is special to each one is here.
+   Sections: 1 shared · 2 Services · 3 Event Viewer · 4 Device Manager
+   ============================================================================= */
+
+/* ---- 1. Shared ------------------------------------------------------------- */
+/* One column: the "you are on someone else's PC" strip (if any), then the console filling the rest */
+.adm-wrap { display: flex; flex-direction: column; min-height: 0; background: #fff; } .adm-wrap > .mmc { flex: 1; min-height: 0; }
+.adm-pane { min-height: 300px; }
+/* A label and its value side by side, as in Windows property sheets */
+.adm-kv { display: grid; grid-template-columns: 124px 1fr; gap: 6px; align-items: center; margin-bottom: 7px; } .adm-kv > b { font-weight: 400; word-break: break-word; }
+.adm-kv input[type=text], .adm-kv input[type=password], .adm-kv select, .adm-kv textarea { margin-top: 0 !important; } .adm-kv textarea { resize: none; font-size: 11.5px; } .adm-kv .inline { margin: 0; align-items: center; }
+.adm-pane hr { border: 0; border-top: 1px solid #dcdcdc; margin: 10px 0; }
+
+/* ---- 2. Services ------------------------------------------------------------ */
+.svc-main { grid-template-columns: 172px 1fr; }
+.svc-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.svc-head { display: flex; align-items: center; gap: 7px; padding: 5px 10px; background: linear-gradient(#f7f9fc, #e9eef6); border-bottom: 1px solid #d9d9d9; font-size: 12.5px; flex: none; }
+.svc-body { flex: 1; display: flex; min-height: 0; }
+/* Extended view: the description of the selected service, with Start / Stop / Restart links */
+.svc-ext { width: 200px; flex: none; overflow: auto; padding: 12px 10px; border-right: 1px solid #e5e5e5; font-size: 12px; color: #333; } .svc-ext h4 { font-size: 12.5px; margin-bottom: 10px; } .svc-ext p { margin-bottom: 5px; }
+.svc-ext .lnk { font-weight: 400; font-size: 12px; } .svc-dl { margin-top: 12px !important; }
+.svc-list { flex: 1; min-width: 0; } .svc-list th { cursor: default; white-space: nowrap; } .svc-list th:hover { background: #e5f3ff; } .svc-arr { font-style: normal; font-size: 8px; color: #6b7a90; margin-left: 6px; }
+.svc-list td.svc-d { max-width: 250px; overflow: hidden; text-overflow: ellipsis; color: #444; } .svc-list td:last-child { white-space: nowrap; }
+/* The Extended / Standard tabs sit at the bottom of the list, like worksheet tabs */
+.svc-tabs { display: flex; padding-left: 6px; background: #f0f0f0; border-top: 1px solid #d5d5d5; flex: none; } .svc-tabs button { background: #f0f0f0; border: 1px solid #c8c8c8; border-top: 0; padding: 2px 12px; margin-right: -1px; font-size: 11.5px; } .svc-tabs button.on { background: #fff; position: relative; top: -1px; padding-bottom: 3px; }
+/* "Windows is attempting to start the following service…" */
+.svc-prog { height: 16px; border: 1px solid #bcbcbc; background: #e6e6e6; overflow: hidden; margin-top: 6px; } .svc-prog i { display: block; height: 100%; width: 40%; background: #06b025; animation: svcprog .85s ease-in forwards; } @keyframes svcprog { from { width: 4%; } to { width: 100%; } }
+.svc-deps { margin: 10px 0; padding: 6px 8px; background: #fff; border: 1px solid #c8c8c8; max-height: 110px; overflow: auto; line-height: 1.7; }
+.svc-path { display: block; margin: 2px 0 9px; font-family: var(--mono); font-size: 11.5px; word-break: break-all; color: #333; } .svc-btns { margin: 6px 0 10px; } .svc-btns .btn { min-width: 70px; }
+.svc-depbox { background: #fff; border: 1px solid #7a7a7a; height: 78px; overflow: auto; padding: 4px 6px; margin: 4px 0 12px; line-height: 1.7; }
+
+/* ---- 3. Event Viewer -------------------------------------------------------- */
+/* Three panes: console tree · the log (list above, preview below) · Actions */
+.ev-main { grid-template-columns: 236px 1fr 212px; } .ev-main.notree { grid-template-columns: 1fr 212px; } .ev-main.notree > .mmc-tree { display: none; } .ev-main.noact { grid-template-columns: 236px 1fr; } .ev-main.notree.noact { grid-template-columns: 1fr; } .ev-main.noact > .ev-actions { display: none; }
+.ev-mid { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ev-head { padding: 5px 10px; background: linear-gradient(#f7f9fc, #e9eef6); border-bottom: 1px solid #d9d9d9; font-size: 12px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-filt { display: flex; align-items: center; gap: 7px; padding: 4px 10px; background: #fff8dc; border-bottom: 1px solid #ead9a0; font-size: 11.5px; flex: none; }
+.ev-list { flex: 1 1 52%; min-height: 70px; } .ev-list td:last-child { white-space: nowrap; }
+.ev-prev { flex: 0 1 44%; min-height: 90px; display: flex; flex-direction: column; border-top: 4px solid #f0f0f0; padding: 0 8px 6px; }
+.ev-ptitle { padding: 5px 2px; font-size: 12px; flex: none; } .ev-prev .tabs { flex: none; } .ev-pbody { flex: 1; min-height: 0; overflow: auto; border: 1px solid #d9d9d9; padding: 8px 10px; background: #fff; } .ev-pnone { padding: 24px 10px; color: var(--mute); text-align: center; }
+/* The message of an event, exactly as Windows wrote it, then the fields that identify it */
+.ev-msg { white-space: pre-wrap; tab-size: 8; word-break: break-word; background: #fff; border: 1px solid #c8c8c8; padding: 7px 9px; min-height: 64px; max-height: 190px; overflow: auto; font-size: 12px; line-height: 1.45; }
+.ev-props { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; margin-top: 9px; } .ev-props > div { display: flex; gap: 6px; min-width: 0; } .ev-props span { width: 92px; flex: none; color: #444; } .ev-props b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-xml { margin: 0; font: 11.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
+/* Overview and folder pages */
+.ev-over { flex: 1; overflow: auto; min-height: 0; } .ev-sec { margin: 10px; border: 1px solid #c9d6e8; } .ev-sec h4 { font-size: 12px; font-weight: 600; padding: 4px 9px; background: #e4ecf7; border-bottom: 1px solid #c9d6e8; } .ev-sec p { padding: 8px 10px; }
+.ev-t { width: 100%; border-collapse: collapse; } .ev-t th { text-align: left; font-weight: 400; color: #4c607a; padding: 4px 9px; border-bottom: 1px solid #e5e5e5; white-space: nowrap; } .ev-t td { padding: 3px 9px; white-space: nowrap; } .ev-t tr[data-act] { cursor: default; } .ev-t tbody tr:hover { background: #e5f3ff; }
+/* Actions pane */
+.ev-actions { border-left: 4px solid #f0f0f0; overflow: auto; padding-bottom: 8px; } .ev-ah { padding: 5px 10px; background: linear-gradient(#f7f9fc, #e9eef6); border-bottom: 1px solid #d9d9d9; font-size: 12px; }
+.ev-at { margin-top: 2px; padding: 3px 10px; background: #dfe8f5; border-top: 1px solid #c9d6e8; border-bottom: 1px solid #c9d6e8; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-actions button { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; padding: 3px 10px 3px 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ev-actions button:hover:not(:disabled) { background: #e5f3ff; border-color: #cce8ff; } .ev-actions button:disabled { color: #9a9a9a; opacity: 1; }
+/* Filter dialog and the Event Properties window */
+.ev-lv { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px 8px; } .ev-lv .ck { margin: 0; } .ev-fd .note { margin: 8px 0 4px; }
+.ev-pd { display: flex; gap: 8px; } .ev-pdmain { flex: 1; min-width: 0; } .ev-pdpane { min-height: 300px; max-height: 420px; overflow: auto; } .ev-pdnav { display: flex; flex-direction: column; gap: 6px; padding-top: 60px; } .ev-pdnav .btn { min-width: 0; width: 30px; height: 30px; padding: 0; font-size: 10px; }
+
+/* ---- 4. Device Manager ------------------------------------------------------ */
+.dm-tree { flex: 1; overflow: auto; min-height: 0; padding: 4px 0; user-select: none; } .dm-tree .tn { height: 21px; }
+.dm-ghost { opacity: .5; }                      /* hidden (not connected) devices are drawn faded */
+.dm-ro { display: flex; align-items: center; gap: 8px; padding: 4px 10px; background: #fff8dc; border-bottom: 1px solid #ead9a0; font-size: 11.5px; flex: none; }
+/* Update Drivers wizard */
+.dm-wiz { background: #fff; margin: -12px -14px; padding: 18px 24px 22px; min-height: 230px; font-size: 12.5px; } .dm-wiz h3 { font-size: 16px; font-weight: 400; color: #003399; margin-bottom: 16px; } .dm-wiz p { margin-bottom: 9px; }
+.dm-opt { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 3px; padding: 9px 12px; margin-bottom: 8px; } .dm-opt:hover { background: #e5f3ff; border-color: #99d1ff; } .dm-opt b { display: block; font-weight: 400; font-size: 14.5px; color: #003399; margin-bottom: 3px; } .dm-opt span { display: block; padding-left: 17px; color: #333; }
+.dm-wizdev { display: flex; align-items: center; gap: 12px; margin: 14px 0 0 18px; } .dm-wizdev b { font-weight: 400; }
+/* Properties */
+.dm-status { white-space: pre-wrap; background: #fff; border: 1px solid #7a7a7a; min-height: 96px; padding: 5px 7px; margin: 4px 0 8px; }
+.dm-drv { display: grid; grid-template-columns: 128px 1fr; gap: 9px 12px; align-items: center; margin-top: 14px; } .dm-drv .btn { min-width: 0; width: 100%; } .dm-drv span { color: #333; }
+.dm-val { background: #fff; border: 1px solid #7a7a7a; height: 130px; overflow: auto; padding: 4px 6px; margin-top: 3px; white-space: pre-wrap; font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
+
+/* ---- Narrow windows (each window re-flows by its own width) -------------------- */
+@container (max-width: 780px) {
+  .ev-main, .ev-main.notree { grid-template-columns: 200px 1fr; } .ev-main.notree { grid-template-columns: 1fr; } .ev-actions { display: none; }
+  .svc-ext { display: none; } .svc-main { grid-template-columns: 1fr; } .svc-main > .mmc-tree { display: none; }
+}
+@container (max-width: 560px) { .ev-main { grid-template-columns: 1fr; } .ev-main > .mmc-tree { display: none; } .ev-props { grid-template-columns: 1fr; } }

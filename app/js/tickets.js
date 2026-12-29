@@ -196,10 +196,10 @@
     S.TICKETS.filter(t => t.level <= lvl && S.ticketStatus(t) !== 'resolved').forEach(t => {
       const s = st(t); let ok = false;
       try { ok = !!t.check(); } catch (e) { ok = false; }
-      if (ok && !s.fixed) { s.fixed = true; changed = true; S.toast(`✅ <b>${h(t.id)}</b> — fix detected. Go to the Service Desk to close the ticket.`, 'ok'); }
+      if (ok && !s.fixed) { s.fixed = true; changed = true; S.toast(`<b>${h(t.id)}</b> — fix detected. Go to the Service Desk to close the ticket.`, 'ok', 'Service Desk'); }
       else if (!ok && s.fixed) { s.fixed = false; changed = true; }
     });
-    if (changed) { S.save(); if (S.view === 'tickets') S.render(); }
+    if (changed) { S.save(); S.render('tickets'); }
   };
 
   S.openTicket = function (id) { ui.sel = id; ui.tab = S.ticketStatus(S.TICKETS.find(t => t.id === id)) === 'resolved' ? 'done' : 'open'; S.go('tickets'); };
@@ -254,10 +254,11 @@
       const list = avail.filter(t => ui.tab === 'all' || (ui.tab === 'done') === (S.ticketStatus(t) === 'resolved'));
       if (!list.find(t => t.id === ui.sel)) ui.sel = list.length ? list[0].id : null;
       const t = S.TICKETS.find(x => x.id === ui.sel);
-      root.innerHTML = `
+      root.innerHTML = S.frame.browser({
+        tab: 'Service Desk - Brightwave IT', host: 'servicedesk.' + S.MAIL, path: '/queue' + (t ? '/' + t.id : ''), x: 'tk.window', fav: S.fi('ticket', 14), body: `
       <div class="desk">
         <div class="desk-list">
-          <div class="desk-head" data-x="tk.window"><h2>🎫 Service Desk</h2><p>${avail.filter(x => S.ticketStatus(x) !== 'resolved').length} open · ${S.TICKETS.filter(x => S.ticketStatus(x) === 'resolved').length} resolved</p></div>
+          <div class="desk-head" data-x="tk.window"><h2>${S.fi('ticket', 20)}Service Desk</h2><p>${avail.filter(x => S.ticketStatus(x) !== 'resolved').length} open · ${S.TICKETS.filter(x => S.ticketStatus(x) === 'resolved').length} resolved</p></div>
           <div class="m3-tabs" data-x="tk.queue">${[['open', 'My queue'], ['done', 'Resolved'], ['all', 'All']].map(x => `<button class="${ui.tab === x[0] ? 'on' : ''}" data-tab="${x[0]}">${x[1]}</button>`).join('')}</div>
           <div class="desk-rows" data-scroll="desk">
             ${list.map(x => { const s = st(x), u = o(x.from); return `<button class="trow ${x.id === ui.sel ? 'sel' : ''}" data-id="${x.id}" data-x="tk.row"><span class="tch" title="${CH[x.channel][1]}">${CH[x.channel][0]}</span><span class="tmain"><b>${h(x.title)}</b><em>${h(x.id)} · ${u ? h(u.display) : 'System'} · ${h(x.received)}</em></span><span class="tside">${s.status === 'new' ? '<span class="pri none">Untriaged</span>' : `<span class="pri ${x.priority}">${x.priority}</span>`}${chip(x)}</span></button>`; }).join('') || `<div class="desk-empty">${ui.tab === 'open' ? '🎉 Queue is empty. ' + (lockedN ? 'Earn more XP to unlock the next tickets.' : 'You have resolved everything!') : 'Nothing here yet.'}</div>`}
@@ -265,7 +266,7 @@
           </div>
         </div>
         <div class="desk-detail" data-scroll="deskd">${t ? detail(t) : '<div class="desk-empty big">Select a ticket from the queue.</div>'}</div>
-      </div>`;
+      </div>` });
       S.$$('[data-tab]', root).forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; S.render(); });
       S.$$('.trow', root).forEach(b => b.onclick = () => { ui.sel = b.dataset.id; S.render(); });
       if (!t) return;
@@ -275,12 +276,12 @@
       on('#tk-hint', () => { const s = st(t); if (s.hints < t.hints.length) { s.hints++; S.save(); S.render(); } });
       on('#tk-kb', () => { ui.kb = t.kb; S.go('kb'); });
       // The tool buttons only open the tool — finding the right object is part of the job.
-      on('#tk-ad', () => S.go('ad'));
-      on('#tk-m365', () => S.go('m365'));
-      on('#tk-term', () => S.go('term'));
+      S.$$('[data-tool]', root).forEach(b => b.onclick = () => S.go(b.dataset.tool));
+      if (S.tkWire) S.tkWire(root, t);          // training.js and ai.js add their own buttons to a ticket
     }
   };
 
+  const TOOLNAME = { ad: 'Active Directory', m365: 'Microsoft 365', term: 'PowerShell', entra: 'Entra admin center', intune: 'Intune admin center', exchange: 'Exchange admin center' };
   function detail(t) {
     const s = st(t), u = o(t.from), ch = CH[t.channel], pc = S.all('computer').find(c => c.user === t.from);
     const who = u ? `${h(u.display)}<em>${h(u.title)} · ${h(u.dept)}${pc ? ' · ' + h(pc.name) : ''}</em>` : 'System';
@@ -306,12 +307,11 @@
       <h3 class="tk-h" data-x="tk.hints">Suggested approach <span>${s.hints}/${t.hints.length} steps shown</span></h3>
       <ol class="tk-hints" data-x="tk.hints">${t.hints.slice(0, s.hints).map(x => `<li>${h(x)}</li>`).join('')}</ol>
       ${s.status !== 'resolved' && s.hints < t.hints.length ? `<button class="btn" id="tk-hint" data-x="tk.hintbtn">💡 Show ${s.hints ? 'next' : 'first'} step <em>(−10% XP)</em></button>` : ''}
+      ${S.tkExtra ? S.tkExtra(t) : ''}
       <h3 class="tk-h" data-x="tk.tools">Tools for this ticket</h3>
       <div class="tk-tools">
-        ${t.tools.includes('ad') ? '<button class="btn" id="tk-ad" data-x="rail.ad">🗂️ Open Active Directory</button>' : ''}
-        ${t.tools.includes('m365') ? '<button class="btn" id="tk-m365" data-x="rail.m365">☁️ Open Microsoft 365</button>' : ''}
-        ${t.tools.includes('term') ? '<button class="btn" id="tk-term" data-x="rail.term">⌨️ Open Terminal</button>' : ''}
-        <button class="btn" id="tk-kb" data-x="rail.kb">📚 Read the procedure</button>
+        ${t.tools.filter(a => S.APPS[a] && S.views[a]).map(a => `<button class="btn" data-tool="${a}" data-x="${S.APPS[a].x}">${S.app(S.APPS[a].icon, 16)} Open ${h(TOOLNAME[a] || S.APPS[a].name)}</button>`).join('')}
+        <button class="btn" id="tk-kb" data-x="rail.kb">${S.app('kb', 16)} Read the procedure</button>
       </div>`;
   }
 
@@ -345,8 +345,10 @@
   S.views.kb = {
     render(root) {
       const a = KB.find(k => k[0] === ui.kb) || KB[0];
-      root.innerHTML = `<div class="kb"><div class="kb-list" data-scroll="kbl"><div class="desk-head" data-x="kb.window"><h2>📚 Knowledge Base</h2><p>Brightwave IT playbook</p></div>${KB.map(k => `<button class="${k[0] === a[0] ? 'on' : ''}" data-id="${k[0]}" data-x="kb.article">${k[1]}</button>`).join('')}</div>
-        <div class="kb-body" data-scroll="kbb"><h1>${a[1]}</h1>${a[2]}</div></div>`;
+      root.innerHTML = S.frame.browser({
+        tab: 'IT Knowledge Base - Brightwave Intranet', host: 'intranet.' + S.MAIL, path: '/it/kb/' + a[0].replace(/^kb-/, ''), x: 'kb.window', fav: S.fi('book', 14),
+        body: `<div class="kb"><div class="kb-list" data-scroll="kbl"><div class="desk-head" data-x="kb.window"><h2>${S.fi('book', 20)}Knowledge Base</h2><p>Brightwave IT playbook</p></div>${KB.map(k => `<button class="${k[0] === a[0] ? 'on' : ''}" data-id="${k[0]}" data-x="kb.article">${k[1]}</button>`).join('')}</div>
+        <div class="kb-body" data-scroll="kbb"><h1>${a[1]}</h1>${a[2]}</div></div>` });
       S.$$('.kb-list button', root).forEach(b => b.onclick = () => { ui.kb = b.dataset.id; S.render(); S.$('.kb-body').scrollTop = 0; });
     }
   };

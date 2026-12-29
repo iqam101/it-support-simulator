@@ -14,9 +14,13 @@
   const S = Sim, h = S.h;
 
   // What the learner currently has selected in the console
-  const ui = { sel: 'bw-staff', open: { root: 1, bw: 1, 'bw-staff': 1 }, pick: null };
+  // "adv" is View › Advanced Features; "back"/"fwd" are the history behind the toolbar arrows.
+  const ui = { sel: 'bw-staff', open: { root: 1, bw: 1, 'bw-staff': 1 }, pick: null, adv: false, back: [], fwd: [] };
 
-  const ICON = { user: '👤', group: '👥', computer: '💻', ou: '📂', container: '📁', domain: '🏢' };
+  // Icons drawn like the real console's. A disabled account gets the small down-arrow badge.
+  const ICON = { user: S.ic('user'), group: S.ic('group'), computer: S.ic('computer'), ou: S.ic('ou'), container: S.ic('folder'), domain: S.ic('domain') };
+  const ico = o => o.type === 'group' ? ICON.group : S.ic([o.type].concat(o.enabled === false ? ['off'] : [], o.locked ? ['lock'] : []));
+  const createIn = (parentId, icon) => `<div class="create-in" data-x="ad.nu.createin">${S.ic(icon || 'user', 32)}<span>Create in: &nbsp; ${h(S.pathOf(parentId))}</span></div>`;
   const CX = { root: 'ad.domain', builtin: 'ad.c.builtin', computers: 'ad.c.computers', dc: 'ad.c.dc', users: 'ad.c.users', 'bw-groups': 'ad.ou.groups', 'bw-ws': 'ad.ou.ws', 'bw-servers': 'ad.ou.servers', 'bw-svc': 'ad.ou.svc', 'bw-disabled': 'ad.ou.disabled' };
   const cx = c => CX[c.id] || 'ad.ou';
   const kids = id => S.state.containers.filter(c => c.parent === id).sort((a, b) => a.name.localeCompare(b.name));
@@ -78,40 +82,43 @@
   function treeNode(c, depth) {
     const ks = kids(c.id), open = ui.open[c.id];
     return `<div class="tn ${ui.sel === c.id ? 'sel' : ''}" style="padding-left:${6 + depth * 16}px" data-act="sel" data-id="${c.id}" data-x="${cx(c)}">` +
-      `<span class="tw" data-act="tog" data-id="${c.id}">${ks.length ? (open ? '▾' : '▸') : ''}</span><span class="ti">${ICON[c.kind]}</span>${h(c.name)}</div>` +
-      (open ? ks.map(k => treeNode(k, depth + 1)).join('') : '');
+      `<span class="tw ${open ? 'open' : ''}" data-act="tog" data-id="${c.id}">${ks.length ? (open ? '◢' : '▷') : ''}</span><span class="ti">${ICON[c.kind]}</span>${h(c.name)}</div>` +
+      (open ? ks.map(k => treeNode(k, depth + 1)).join('') : '') +
+      // Advanced Features reveals the system containers that are normally hidden
+      (open && c.id === 'root' && ui.adv ? ['LostAndFound', 'Program Data', 'System'].map(n => `<div class="tn" style="padding-left:${6 + (depth + 1) * 16}px" data-x="ad.view.advanced"><span class="tw">▷</span><span class="ti">${ICON.container}</span>${n}</div>`).join('') : '');
   }
+
+  // Move to another container, remembering where we were for the Back arrow.
+  function goTo(id) { if (id !== ui.sel) { ui.back.push(ui.sel); ui.fwd = []; ui.sel = id; } ui.pick = null; }
+  const tb = (act, icon, title, x, off) => `<button data-act="${act}" data-x="${x}" title="${title}" ${off ? 'disabled' : ''}>${S.ic(icon)}</button>`;
 
   function rows() {
     const cs = kids(ui.sel).map(c => `<tr data-id="${c.id}" data-kind="c" class="${ui.pick === c.id ? 'sel' : ''}" data-x="${cx(c)}"><td><span class="ti">${ICON[c.kind]}</span>${h(c.name)}</td><td>${c.kind === 'ou' ? 'Organizational Unit' : 'Container'}</td><td></td></tr>`);
     const order = { user: 1, group: 2, computer: 3 };
     const os = S.state.objects.filter(o => o.parent === ui.sel).sort((a, b) => order[a.type] - order[b.type] || S.nameOf(a).localeCompare(S.nameOf(b)))
-      .map(o => `<tr data-id="${o.id}" data-kind="o" class="${ui.pick === o.id ? 'sel' : ''} ${o.enabled === false ? 'off' : ''}" data-x="${objX(o)}"><td><span class="ti">${ICON[o.type]}${o.enabled === false ? '<sub>⬇</sub>' : ''}${o.locked ? '<sub>🔒</sub>' : ''}</span>${h(S.nameOf(o))}</td><td>${h(typeText(o))}</td><td>${h(o.desc || '')}</td></tr>`);
+      .map(o => `<tr data-id="${o.id}" data-kind="o" class="${ui.pick === o.id ? 'sel' : ''} ${o.enabled === false ? 'off' : ''}" data-x="${objX(o)}"><td><span class="ti">${ico(o)}</span>${h(S.nameOf(o))}</td><td>${h(typeText(o))}</td><td>${h(o.desc || '')}</td></tr>`);
     return cs.concat(os);
   }
 
   S.views.ad = {
     render(root) {
-      const r = rows();
-      root.innerHTML = `
+      const r = rows(), here = S.container(ui.sel);
+      root.innerHTML = S.frame.win({
+        icon: S.ic('aduc'), title: 'Active Directory Users and Computers', x: 'ad.window', body: `
       <div class="mmc">
-        <div class="mmc-title" data-x="ad.window"><span>🗂️ Active Directory Users and Computers</span><em>simulation</em></div>
         <div class="mmc-menu">
-          <button data-x="ad.menu.file">File</button><button data-act="action" data-x="ad.menu.action">Action</button><button data-x="ad.menu.view">View</button><button data-x="ad.menu.help">Help</button>
+          <button data-act="m-file" data-x="ad.menu.file">File</button><button data-act="m-action" data-x="ad.menu.action">Action</button><button data-act="m-view" data-x="ad.menu.view">View</button><button data-act="m-help" data-x="ad.menu.help">Help</button>
         </div>
         <div class="mmc-tools">
-          <button data-act="up" data-x="ad.tb.up" title="Up one level">⬆</button><span class="tsep"></span>
-          <button data-act="newuser" data-x="ad.tb.newuser">👤➕ New user</button>
-          <button data-act="newgroup" data-x="ad.tb.newgroup">👥➕ New group</button>
-          <button data-act="newou" data-x="ad.tb.newou">📂➕ New OU</button><span class="tsep"></span>
-          <button data-act="find" data-x="ad.tb.find">🔍 Find…</button>
-          <button data-act="props" data-x="ad.tb.props">📋 Properties</button>
-          <button data-act="del" data-x="ad.tb.delete">✖ Delete</button>
-          <button data-act="refresh" data-x="ad.tb.refresh">🔄 Refresh</button>
+          ${tb('back', 'back', 'Back', 'ad.tb.back', !ui.back.length)}${tb('fwd', 'fwd', 'Forward', 'ad.tb.back', !ui.fwd.length)}${tb('up', 'up', 'Up one level', 'ad.tb.up', !here || !here.parent)}<span class="tsep"></span>
+          ${tb('props', 'props', 'Properties', 'ad.tb.props')}${tb('del', 'del', 'Delete', 'ad.tb.delete')}${tb('refresh', 'refresh', 'Refresh', 'ad.tb.refresh')}${tb('help', 'help', 'Help', 'ad.menu.help')}<span class="tsep"></span>
+          ${tb('newuser', ['user', 'star'], 'Create a new user in the current container', 'ad.tb.newuser')}${tb('newgroup', ['group', 'star'], 'Create a new group in the current container', 'ad.tb.newgroup')}${tb('newou', ['ou', 'star'], 'Create a new organizational unit in the current container', 'ad.tb.newou')}<span class="tsep"></span>
+          ${tb('find', 'find', 'Find objects in Active Directory Domain Services', 'ad.tb.find')}${tb('addgrp', ['group', 'plus'], 'Add the selected objects to a group you specify', 'ad.m.addgroup')}
         </div>
         <div class="mmc-main">
           <div class="mmc-tree" data-scroll="adtree">
-            <div class="tn top" data-x="ad.window"><span class="tw"></span><span class="ti">🗂️</span>Active Directory Users and Computers [BW-DC01.${h(S.DOMAIN)}]</div>
+            <div class="tn top" data-x="ad.window"><span class="tw"></span><span class="ti">${S.ic('aduc')}</span>Active Directory Users and Computers [BW-DC01.${h(S.DOMAIN)}]</div>
+            <div class="tn" style="padding-left:22px" data-x="ad.tree.saved"><span class="tw">▷</span><span class="ti">${ICON.container}</span>Saved Queries</div>
             ${treeNode(S.container('root'), 1)}
           </div>
           <div class="mmc-list" data-scroll="adlist">
@@ -120,11 +127,11 @@
           </div>
         </div>
         <div class="mmc-status" data-x="ad.status"><span>${h(S.pathOf(ui.sel))}</span><span>${r.length} object${r.length === 1 ? '' : 's'}</span><span>Tip: right-click an object for its actions · double-click for Properties</span></div>
-      </div>`;
+      </div>` });
 
       root.onclick = e => {
         const a = e.target.closest('[data-act]');
-        if (a) return act(a.dataset.act, a.dataset.id, e);
+        if (a) return act(a.dataset.act, a.dataset.id, e, a);
         const tr = e.target.closest('tr[data-id]');
         if (tr) { ui.pick = tr.dataset.id; S.$$('.mmc-list tr.sel', root).forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); }
       };
@@ -138,11 +145,29 @@
     }
   };
 
-  function act(name, id, e) {
+  const ADDS = 'Active Directory Domain Services';
+  function act(name, id, e, el) {
     const picked = ui.pick && (S.obj(ui.pick) || S.container(ui.pick));
-    if (name === 'sel') { ui.sel = id; ui.pick = null; ui.open[id] = 1; S.render(); }
+    const step = (from, to) => { let t; do { t = from.pop(); } while (t && !S.container(t)); if (t) { to.push(ui.sel); ui.sel = t; ui.pick = null; } S.render(); };
+    if (name === 'sel') { goTo(id); ui.open[id] = 1; S.render(); }
     else if (name === 'tog') { ui.open[id] = !ui.open[id]; S.render(); }
-    else if (name === 'up') { const c = S.container(ui.sel); if (c && c.parent) { ui.sel = c.parent; ui.pick = null; S.render(); } }
+    else if (name === 'back') step(ui.back, ui.fwd);
+    else if (name === 'fwd') step(ui.fwd, ui.back);
+    else if (name === 'up') { const c = S.container(ui.sel); if (c && c.parent) { goTo(c.parent); S.render(); } }
+    else if (name === 'help') S.explain('ad.window', true);
+    else if (name === 'addgrp') { if (picked && picked.type === 'user') addToGroups(picked); else S.alert(ADDS, 'Select a user in the list first. This button then adds the selected user to a group you choose.'); }
+    // The menu bar. Greyed-out entries exist in the real console but are not part of this simulation.
+    else if (name === 'm-file') S.ctx(e, [{ label: 'Options…', disabled: true }, { sep: 1 }, { label: 'Exit', onClick: () => S.closeWin('ad') }], el);
+    else if (name === 'm-action') S.ctx(e, menuFor(ui.pick || ui.sel), el);
+    else if (name === 'm-view') S.ctx(e, [
+      { label: 'Add/Remove Columns…', disabled: true }, { sep: 1 },
+      { label: 'Large Icons', disabled: true }, { label: 'Small Icons', disabled: true }, { label: 'List', disabled: true }, { label: 'Detail', checked: true, disabled: true }, { sep: 1 },
+      { label: 'Users, Contacts, Groups, and Computers as containers', disabled: true },
+      { label: 'Advanced Features', checked: ui.adv, x: 'ad.view.advanced', onClick: () => { ui.adv = !ui.adv; S.render(); S.explain('ad.view.advanced', true); } },
+      { label: 'Filter Options…', disabled: true }], el);
+    else if (name === 'm-help') S.ctx(e, [
+      { label: 'Help Topics', onClick: () => S.explain('ad.window', true) }, { sep: 1 },
+      { label: 'About Active Directory Domain Services…', onClick: () => S.alert('About ' + ADDS, `<b>Active Directory Users and Computers</b><br>Simulated console · IT Support Simulator<br><br>Connected to: BW-DC01.${h(S.DOMAIN)}<br>Domain functional level: Windows Server 2016`) }], el);
     else if (name === 'newuser') newUser(ui.sel);
     else if (name === 'newgroup') newGroup(ui.sel);
     else if (name === 'newou') newOU(ui.sel);
@@ -150,12 +175,11 @@
     else if (name === 'refresh') { S.render(); S.toast('View refreshed from BW-DC01.'); }
     else if (name === 'props') { if (picked && picked.type) openItem(picked.id); else S.alert('Properties', 'Select a user, group or computer in the list first, then choose Properties.'); }
     else if (name === 'del') { if (picked) del(picked.id); else S.alert('Delete', 'Select an object in the list first.'); }
-    else if (name === 'action') S.ctx(e, menuFor(ui.pick || ui.sel));
   }
 
   function openItem(id) {
     const o = S.obj(id);
-    if (!o) { ui.sel = id; ui.pick = null; ui.open[id] = 1; return S.render(); }
+    if (!o) { goTo(id); ui.open[id] = 1; return S.render(); }
     if (o.type === 'user') userProps(o); else if (o.type === 'group') groupProps(o); else computerProps(o);
   }
 
@@ -165,13 +189,22 @@
     if (!o) {
       const c = S.container(id);
       return [
-        { label: 'New  ›  User', x: 'ad.tb.newuser', onClick: () => newUser(id) },
-        { label: 'New  ›  Group', x: 'ad.tb.newgroup', onClick: () => newGroup(id) },
-        { label: 'New  ›  Organizational Unit', x: 'ad.tb.newou', onClick: () => newOU(id) },
-        { sep: 1 },
+        { label: 'Delegate Control…', disabled: true },
         { label: 'Find…', x: 'ad.tb.find', onClick: find },
+        {
+          label: 'New', x: 'ad.m.new', sub: [
+            { label: 'Computer', disabled: true }, { label: 'Contact', disabled: true },
+            { label: 'Group', x: 'ad.tb.newgroup', onClick: () => newGroup(id) },
+            { label: 'InetOrgPerson', disabled: true },
+            { label: 'Organizational Unit', x: 'ad.tb.newou', onClick: () => newOU(id) },
+            { label: 'Printer', disabled: true }, { label: 'Shared Folder', disabled: true },
+            { label: 'User', x: 'ad.tb.newuser', onClick: () => newUser(id) }]
+        },
+        { sep: 1 },
         { label: 'Delete', x: 'ad.tb.delete', disabled: c.kind !== 'ou', onClick: () => del(id) },
-        { label: 'Refresh', x: 'ad.tb.refresh', onClick: () => S.render() }
+        { label: 'Refresh', x: 'ad.tb.refresh', onClick: () => S.render() },
+        { sep: 1 },
+        { label: 'Help', onClick: () => S.explain(cx(c), true) }
       ];
     }
     if (o.type === 'user') return [
@@ -233,7 +266,7 @@
   // ---------------------------------------------------------------------------
   // Add to group / Move / Delete / Find
   // ---------------------------------------------------------------------------
-  const groupItems = exclude => S.all('group').filter(g => !exclude.includes(g.id) && g.id !== 'g-du' && g.id !== 'g-dcomp').map(g => ({ id: g.id, label: g.name, sub: g.desc }));
+  const groupItems = exclude => S.all('group').filter(g => !exclude.includes(g.id) && g.id !== 'g-du' && g.id !== 'g-dcomp').map(g => ({ id: g.id, label: g.name, sub: g.desc, icon: ICON.group }));
 
   function addToGroups(o) {
     S.pick({
@@ -306,10 +339,11 @@
     let tab = start || tabs[0];
     const m = S.modal({
       title, width: width || 480, body: '',
-      buttons: [{ label: 'OK', primary: true, onClick: () => apply() }, { label: 'Cancel' }, { label: 'Apply', x: 'ad.p.apply', onClick: () => { apply(); draw(); return false; } }]
+      buttons: [{ label: 'OK', primary: true, onClick: () => apply() }, { label: 'Cancel' }, { label: 'Apply', x: 'ad.p.apply', onClick: () => { apply(); draw(); return false; } }, { label: 'Help', onClick: () => { S.explain(key(tab), true); return false; } }]
     });
+    const key = t => 'ad.tab.' + t.toLowerCase().replace(/[^a-z0-9]/g, '');
     function draw() {
-      m.body.innerHTML = `<div class="tabs">${tabs.map(t => `<button class="${t === tab ? 'on' : ''}" data-tab="${t}" data-x="ad.tab.${t.toLowerCase().replace(/\s/g, '')}">${t}</button>`).join('')}</div><div class="tabpane">${pane(tab)}</div>`;
+      m.body.innerHTML = `<div class="tabs">${tabs.map(t => `<button class="${t === tab ? 'on' : ''}" data-tab="${t}" data-x="${key(t)}">${t}</button>`).join('')}</div><div class="tabpane">${pane(tab)}</div>`;
       m.$$('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
       m.$$('[data-f]').forEach(inp => { const set = () => m.onField(inp.dataset.f, inp.type === 'checkbox' ? inp.checked : inp.value); inp.oninput = set; inp.onchange = set; });
       if (m.onDraw) m.onDraw();
@@ -325,16 +359,42 @@
       first: u.first, last: u.last, display: u.display, desc: u.desc, office: u.office, phone: u.phone, sam: u.sam, title: u.title, dept: u.dept, manager: u.manager || '',
       unlock: false, mustChange: u.mustChange, cannotChange: u.cannotChange, pwdNeverExpires: u.pwdNeverExpires, disabled: !u.enabled, groups: S.groupsOf(u.id).map(g => g.id)
     };
+    // Details kept on the Address, Profile and Telephones tabs (empty until someone fills them in)
+    const EXTRA = ['street', 'city', 'state', 'zip', 'country', 'web', 'profilePath', 'script', 'homeDrive', 'homeDir', 'homePhone', 'mobile', 'fax', 'ipPhone', 'notes'];
+    EXTRA.forEach(f => { d[f] = u[f] || ''; });
     let selGroup = null;
-    const m = tabbed(u.display + ' Properties', ['General', 'Account', 'Organization', 'Member Of', 'Object'], null, tab => {
-      if (tab === 'General') return `<div class="frm">
+    const head = `<div class="ps-big">${S.ic(u.enabled ? 'user' : ['user', 'off'], 32)}<b>${h(u.display)}</b></div>`;
+    const area = (label, f, x, rows) => `<label data-x="${x}">${label}<textarea data-f="${f}" rows="${rows}">${h(d[f])}</textarea></label>`;
+    // The Object and Attribute Editor tabs only exist while View › Advanced Features is ticked, as in the real console.
+    const TABS = ['General', 'Address', 'Account', 'Profile', 'Telephones', 'Organization', 'Member Of', 'Dial-in'].concat(ui.adv ? ['Object', 'Attribute Editor'] : []);
+    const m = tabbed(u.display + ' Properties', TABS, null, tab => {
+      if (tab === 'General') return `<div class="frm">${head}
         <div class="row2">${field('First name:', 'first', d.first, 'ad.f.name')}${field('Last name:', 'last', d.last, 'ad.f.name')}</div>
         ${field('Display name:', 'display', d.display, 'ad.f.display')}${field('Description:', 'desc', d.desc, 'ad.col.desc')}
         <div class="row2">${field('Office:', 'office', d.office, 'ad.f.office')}${field('Telephone number:', 'phone', d.phone, 'ad.f.office')}</div>
-        <label data-x="ad.f.email">E-mail:<input type="text" value="${h(S.upn(u))}" disabled></label></div>`;
+        <label data-x="ad.f.email">E-mail:<input type="text" value="${h(S.upn(u))}" disabled></label>${field('Web page:', 'web', d.web, 'ad.f.office')}</div>`;
+      if (tab === 'Address') return `<div class="frm" data-x="ad.tab.address">${area('Street:', 'street', 'ad.tab.address', 3)}
+        ${field('City:', 'city', d.city, 'ad.tab.address')}${field('State/province:', 'state', d.state, 'ad.tab.address')}
+        ${field('Zip/Postal Code:', 'zip', d.zip, 'ad.tab.address')}${field('Country/region:', 'country', d.country, 'ad.tab.address')}</div>`;
+      if (tab === 'Profile') return `<div class="frm"><fieldset><legend>User profile</legend>${field('Profile path:', 'profilePath', d.profilePath, 'ad.f.profilepath')}${field('Logon script:', 'script', d.script, 'ad.f.script')}</fieldset>
+        <fieldset data-x="ad.f.home"><legend>Home folder</legend><label>Connect:<span class="inline"><select data-f="homeDrive" style="width:70px;flex:none">${['', 'H:', 'U:', 'Z:'].map(l => `<option ${d.homeDrive === l ? 'selected' : ''}>${l}</option>`).join('')}</select><span style="align-self:center">To:</span><input type="text" data-f="homeDir" value="${h(d.homeDir)}" placeholder="\\\\BW-FS01\\home$\\${h(u.sam)}"></span></label></fieldset>
+        <p class="simtip" data-x="ad.tab.profile">Most companies now set drive mappings and logon scripts with Group Policy instead of per user, so these boxes are often empty.</p></div>`;
+      if (tab === 'Telephones') return `<div class="frm" data-x="ad.tab.telephones"><fieldset><legend>Telephone numbers</legend>${field('Home:', 'homePhone', d.homePhone, 'ad.tab.telephones')}${field('Mobile:', 'mobile', d.mobile, 'ad.tab.telephones')}${field('Fax:', 'fax', d.fax, 'ad.tab.telephones')}${field('IP phone:', 'ipPhone', d.ipPhone, 'ad.tab.telephones')}</fieldset>${area('Notes:', 'notes', 'ad.tab.telephones', 3)}</div>`;
+      if (tab === 'Dial-in') return `<div class="frm" data-x="ad.tab.dialin"><fieldset><legend>Network Access Permission</legend><label class="ck"><input type="radio" disabled> Allow access</label><label class="ck"><input type="radio" disabled> Deny access</label><label class="ck"><input type="radio" disabled checked> Control access through NPS Network Policy</label></fieldset>
+        <label class="ck"><input type="checkbox" disabled> Verify Caller-ID</label>
+        <fieldset><legend>Callback Options</legend><label class="ck"><input type="radio" disabled checked> No Callback</label><label class="ck"><input type="radio" disabled> Set by Caller (Routing and Remote Access Service only)</label></fieldset>
+        <p class="simtip">At Brightwave, remote access is decided by membership of the <b>VPN-Users</b> group (see the Member Of tab), so nothing is changed here.</p></div>`;
+      if (tab === 'Attribute Editor') {
+        const attrs = [['badPwdCount', u.badPwd, 'ad.a.badpwd'], ['cn', u.display], ['company', S.COMPANY], ['department', u.dept], ['description', u.desc], ['displayName', u.display], ['distinguishedName', S.dnOf(u), 'ad.a.dn'], ['givenName', u.first],
+        ['lastLogonTimestamp', S.fmtDate(u.lastLogon), 'ad.a.lastlogon'], ['lockoutTime', u.locked ? 'Locked out (5 bad attempts)' : '0', 'ad.a.lockout'], ['mail', S.upn(u), 'ad.f.email'], ['memberOf', S.groupsOf(u.id).map(g => 'CN=' + g.name).join('; ')], ['objectClass', 'top; person; organizationalPerson; user'],
+        ['pwdLastSet', u.pwdLastSet ? S.fmtDate(u.pwdLastSet) : '0', 'ad.a.pwdlastset'], ['sAMAccountName', u.sam, 'ad.f.sam'], ['sn', u.last], ['title', u.title], ['userAccountControl', u.enabled ? '0x200 = ( NORMAL_ACCOUNT )' : '0x202 = ( ACCOUNTDISABLE | NORMAL_ACCOUNT )', 'ad.a.uac'], ['userPrincipalName', S.upn(u), 'ad.f.upn'], ['whenCreated', S.fmtDate(u.created), 'ad.a.created']];
+        return `<div class="frm"><p data-x="ad.tab.attributeeditor">Attributes:</p><div class="attr-box" data-x="ad.tab.attributeeditor"><table class="attred"><thead><tr><th>Attribute</th><th>Value</th></tr></thead><tbody>${attrs.map(a => `<tr ${a[2] ? `data-x="${a[2]}"` : ''}><td>${a[0]}</td><td>${a[1] === '' || a[1] == null ? '&lt;not set&gt;' : h(a[1])}</td></tr>`).join('')}</tbody></table></div>
+          <div class="btnrow" style="margin-top:8px"><button class="btn" disabled>Edit</button><span class="grow"></span><button class="btn" disabled>Filter</button></div></div>`;
+      }
       if (tab === 'Account') return `<div class="frm">
         <label data-x="ad.f.upn">User logon name:<span class="inline"><input type="text" data-f="sam" value="${h(d.sam)}"><input type="text" value="@${h(S.MAIL)}" disabled></span></label>
         <label data-x="ad.f.sam">User logon name (pre-Windows 2000):<span class="inline"><input type="text" value="${S.NETBIOS}\\" disabled><input type="text" value="${h(d.sam)}" disabled></span></label>
+        <div class="btnrow" style="margin-bottom:10px"><button class="btn" id="lhBtn" data-x="ad.f.logonhours">Logon Hours…</button><button class="btn" id="ltBtn" data-x="ad.f.logonto">Log On To…</button></div>
         ${check(u.locked ? 'Unlock account. <b>This account is currently locked out on this Active Directory Domain Controller.</b>' : 'Unlock account', 'unlock', d.unlock, 'ad.f.unlock', u.locked ? '' : 'disabled')}
         <fieldset data-x="ad.f.options"><legend>Account options:</legend>
           ${check('User must change password at next logon', 'mustChange', d.mustChange, 'ad.rp.must')}
@@ -342,29 +402,39 @@
           ${check('Password never expires', 'pwdNeverExpires', d.pwdNeverExpires, 'ad.f.never')}
           ${check('Account is disabled', 'disabled', d.disabled, 'ad.m.disable')}
         </fieldset>
-        <p data-x="ad.f.expires">Account expires: <b>${u.expires ? S.fmtDate(u.expires) : 'Never'}</b></p></div>`;
+        <fieldset data-x="ad.f.expires"><legend>Account expires</legend><label class="ck"><input type="radio" disabled ${u.expires ? '' : 'checked'}> Never</label><label class="ck"><input type="radio" disabled ${u.expires ? 'checked' : ''}> End of: &nbsp;<b>${u.expires ? S.fmtDate(u.expires) : ''}</b></label></fieldset></div>`;
       if (tab === 'Organization') return `<div class="frm">${field('Job Title:', 'title', d.title, 'ad.f.org')}${field('Department:', 'dept', d.dept, 'ad.f.org')}
         <label data-x="ad.f.org">Company:<input type="text" value="${h(S.COMPANY)}" disabled></label>
         <label data-x="ad.f.manager">Manager:<select data-f="manager"><option value="">(none)</option>${S.all('user').filter(x => x.id !== u.id && x.parent && S.inSyncScope(x)).map(x => `<option value="${x.id}" ${d.manager === x.id ? 'selected' : ''}>${h(x.display)} — ${h(x.title)}</option>`).join('')}</select></label></div>`;
       if (tab === 'Member Of') return `<div class="frm"><p data-x="ad.tab.memberof">Member of:</p>
-        <div class="pick-list tall" data-x="ad.tab.memberof"><div class="pick-row static"><span>👥 Domain Users</span><em>${h(S.DOMAIN)}/Users (primary group)</em></div>${d.groups.map(id => { const g = S.obj(id); return `<div class="pick-row mo ${selGroup === id ? 'sel' : ''}" data-id="${id}"><span>👥 ${h(g.name)}</span><em>${h(S.pathOf(g.parent))}</em></div>`; }).join('')}</div>
+        <div class="pick-list tall" data-x="ad.tab.memberof"><div class="pick-row static"><span>${ICON.group}Domain Users</span><em>${h(S.DOMAIN)}/Users (primary group)</em></div>${d.groups.map(id => { const g = S.obj(id); return `<div class="pick-row mo ${selGroup === id ? 'sel' : ''}" data-id="${id}"><span>${ICON.group}${h(g.name)}</span><em>${h(S.pathOf(g.parent))}</em></div>`; }).join('')}</div>
         <div class="btnrow"><button class="btn" id="moAdd" data-x="ad.m.addgroup">Add…</button><button class="btn" id="moRem" data-x="ad.f.remgroup">Remove</button></div>
         <p class="note" data-x="ad.f.primary">Primary group: Domain Users</p></div>`;
-      return `<div class="frm"><table class="attrs">
-        <tr data-x="ad.a.dn"><th>distinguishedName</th><td>${h(S.dnOf(u))}</td></tr>
-        <tr data-x="ad.a.canon"><th>Canonical name</th><td>${h(S.pathOf(u.parent))}/${h(u.display)}</td></tr>
-        <tr data-x="ad.f.sam"><th>sAMAccountName</th><td>${h(u.sam)}</td></tr>
-        <tr data-x="ad.a.created"><th>whenCreated</th><td>${S.fmtDate(u.created)}</td></tr>
-        <tr data-x="ad.a.pwdlastset"><th>pwdLastSet</th><td>${u.pwdLastSet ? S.fmtDate(u.pwdLastSet) : '0 (must change at next logon)'}</td></tr>
-        <tr data-x="ad.a.lastlogon"><th>lastLogonTimestamp</th><td>${S.fmtDate(u.lastLogon)}</td></tr>
-        <tr data-x="ad.a.badpwd"><th>badPwdCount</th><td>${u.badPwd}</td></tr>
-        <tr data-x="ad.a.lockout"><th>lockoutTime</th><td>${u.locked ? 'Locked out (5 bad attempts)' : '0 (not locked)'}</td></tr>
-        <tr data-x="ad.a.uac"><th>userAccountControl</th><td>${u.enabled ? '512 (NORMAL_ACCOUNT)' : '514 (NORMAL_ACCOUNT | ACCOUNTDISABLE)'}</td></tr>
-      </table><p class="note">Read-only view of the raw attributes the other tabs are really editing.</p></div>`;
-    }, apply);
+      // Object tab
+      return `<div class="frm"><label data-x="ad.a.canon">Canonical name of object:<input type="text" value="${h(S.pathOf(u.parent))}/${h(u.display)}" disabled></label>
+        <table class="attrs">
+        <tr data-x="ad.tab.object"><th>Object class:</th><td>User</td></tr>
+        <tr data-x="ad.a.created"><th>Created:</th><td>${S.fmtDate(u.created)}</td></tr>
+        <tr data-x="ad.tab.object"><th>Modified:</th><td>${S.fmtDate(u.pwdLastSet || u.created)}</td></tr>
+        <tr data-x="ad.tab.object"><th>Update Sequence Numbers (USNs):</th><td>Current: ${24100 + u.pwdResets * 7 + u.sam.length} &nbsp; Original: ${12300 + u.sam.length}</td></tr>
+      </table><label class="ck" data-x="ad.protect" style="margin-top:12px"><input type="checkbox" disabled> Protect object from accidental deletion</label>
+      <p class="note">The raw attributes behind the other tabs are on the <b>Attribute Editor</b> tab.</p></div>`;
+    }, apply, 520);
 
     m.onField = (f, v) => { d[f] = v; };
     m.onDraw = () => {
+      const lh = m.$('#lhBtn'), lt = m.$('#ltBtn');
+      if (lh) lh.onclick = () => S.modal({
+        title: 'Logon Hours for ' + u.display, width: 580,
+        body: `<div class="frm" data-x="ad.f.logonhours"><div class="lh-grid"><span class="lh-d"></span>${Array.from({ length: 24 }, (_, i) => `<span class="lh-h">${i % 6 === 0 ? i : '·'}</span>`).join('')}${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(n => `<span class="lh-d">${n}</span>` + '<span class="on"></span>'.repeat(24)).join('')}</div>
+          <div class="lh-key"><span><i class="on"></i>Logon Permitted</span><span><i></i>Logon Denied</span><span class="muted">Sunday through Saturday from 12:00 AM to 12:00 AM</span></div></div>`,
+        buttons: [{ label: 'OK', primary: true }, { label: 'Cancel' }]
+      });
+      if (lt) lt.onclick = () => S.modal({
+        title: 'Logon Workstations', width: 390,
+        body: `<div class="frm" data-x="ad.f.logonto"><p>In Computer name, type the computer's NetBIOS or Domain Name System (DNS) name.</p><p style="margin:10px 0 6px">This user can log on to:</p><label class="ck"><input type="radio" checked disabled> All computers</label><label class="ck"><input type="radio" disabled> The following computers</label><div class="pick-list" style="height:90px"></div></div>`,
+        buttons: [{ label: 'OK', primary: true }, { label: 'Cancel' }]
+      });
       m.$$('.mo').forEach(r => r.onclick = () => { selGroup = r.dataset.id; m.draw(); });
       const add = m.$('#moAdd'), rem = m.$('#moRem');
       if (add) add.onclick = () => S.pick({ title: 'Select Groups', x: 'ad.picker', prompt: 'Enter the object names to select:', items: groupItems(d.groups), onPick: ids => { d.groups = d.groups.concat(ids); m.draw(); } });
@@ -381,6 +451,7 @@
       if (d.first !== u.first || d.last !== u.last || d.display !== u.display) notes.push(`Name changed to <b>${h(d.display)}</b>. Their email address and logon name do not change unless you also change the logon name.`);
       if (sam !== u.sam) notes.push(`Logon name changed from <code>${h(u.sam)}</code> to <code>${h(sam)}</code>. The user must sign in with the new name from now on; their profile, SID and access stay the same.`);
       if (d.title !== u.title || d.dept !== u.dept || (d.manager || null) !== u.manager) notes.push('Organisation details updated. These feed the address book in Outlook and the org chart in Teams.');
+      if (EXTRA.some(f => (u[f] || '') !== d[f])) { notes.push('Address, profile or telephone details updated. They are stored as ordinary attributes on the user object and show up in the company address book.'); EXTRA.forEach(f => { u[f] = d[f]; }); }
       Object.assign(u, { first: d.first.trim(), last: d.last.trim(), display: d.display.trim(), desc: d.desc, office: d.office, phone: d.phone, sam, title: d.title, dept: d.dept, manager: d.manager || null, cannotChange: d.cannotChange, pwdNeverExpires: d.pwdNeverExpires });
       if (d.mustChange !== u.mustChange) { u.mustChange = d.mustChange; if (d.mustChange) u.pwdLastSet = null; notes.push(d.mustChange ? 'User must now change password at next logon.' : 'The "must change password" flag was cleared.'); }
       if (notes.length) S.did(`Updated ${u.display}`, `<ul>${notes.map(n => `<li>${n}</li>`).join('')}</ul>${syncNote(u)}`);
@@ -400,7 +471,7 @@
     let selM = null;
     const implicit = g.id === 'g-du' || g.id === 'g-dcomp';
     const m = tabbed(g.name + ' Properties', ['General', 'Members'], null, tab => {
-      if (tab === 'General') return `<div class="frm">${field('Group name (pre-Windows 2000):', 'name', d.name, 'ad.obj.group')}${field('Description:', 'desc', d.desc, 'ad.col.desc')}
+      if (tab === 'General') return `<div class="frm"><div class="ps-big">${S.ic('group', 32)}<b>${h(g.name)}</b></div>${field('Group name (pre-Windows 2000):', 'name', d.name, 'ad.obj.group')}${field('Description:', 'desc', d.desc, 'ad.col.desc')}
         <div class="row2"><fieldset data-x="ad.g.scope"><legend>Group scope</legend>${['Domain local', 'Global', 'Universal'].map(s => `<label class="ck"><input type="radio" disabled ${g.scope === s ? 'checked' : ''}> ${s}</label>`).join('')}${g.scope === 'Builtin local' ? '<label class="ck"><input type="radio" disabled checked> Builtin local</label>' : ''}</fieldset>
         <fieldset data-x="ad.g.type"><legend>Group type</legend>${['Security', 'Distribution'].map(s => `<label class="ck"><input type="radio" disabled ${g.gtype === s ? 'checked' : ''}> ${s}</label>`).join('')}</fieldset></div></div>`;
       return `<div class="frm"><p data-x="ad.tab.members">Members:</p><div class="pick-list tall" data-x="ad.tab.members">${implicit ? '<div class="pick-none">Membership of this group is automatic (it is every account\'s primary group), so members are not listed here.</div>' : d.members.map(id => { const o = S.obj(id); return o ? `<div class="pick-row mo ${selM === id ? 'sel' : ''}" data-id="${id}"><span>${ICON[o.type]} ${h(S.nameOf(o))}</span><em>${h(S.pathOf(o.parent))}</em></div>` : ''; }).join('') || '<div class="pick-none">This group has no members.</div>'}</div>
@@ -417,7 +488,7 @@
     m.onDraw = () => {
       m.$$('.mo').forEach(r => r.onclick = () => { selM = r.dataset.id; m.draw(); });
       const add = m.$('#gmAdd'), rem = m.$('#gmRem');
-      if (add) add.onclick = () => S.pick({ title: 'Select Users, Contacts, Computers, or Groups', x: 'ad.picker', prompt: 'Enter the object names to select:', items: S.all('user').filter(x => x.parent && !d.members.includes(x.id)).map(x => ({ id: x.id, label: x.display, sub: x.sam + ' · ' + x.title })), onPick: ids => { d.members = d.members.concat(ids); m.draw(); } });
+      if (add) add.onclick = () => S.pick({ title: 'Select Users, Contacts, Computers, or Groups', x: 'ad.picker', prompt: 'Enter the object names to select:', types: 'Users, Contacts, Computers, Service Accounts, or Groups', items: S.all('user').filter(x => x.parent && !d.members.includes(x.id)).map(x => ({ id: x.id, label: x.display, sub: x.sam + ' · ' + x.title, icon: ICON.user })), onPick: ids => { d.members = d.members.concat(ids); m.draw(); } });
       if (rem) rem.onclick = () => { if (selM) { d.members = d.members.filter(x => x !== selM); selM = null; m.draw(); } };
     };
     m.draw();
@@ -426,7 +497,7 @@
   function computerProps(c) {
     const d = { desc: c.desc, user: c.user || '' };
     const m = tabbed(c.name + ' Properties', ['General', 'Operating System', 'Managed By'], null, tab => {
-      if (tab === 'General') return `<div class="frm"><label data-x="ad.obj.computer">Computer name (pre-Windows 2000):<input type="text" value="${h(c.name)}" disabled></label>
+      if (tab === 'General') return `<div class="frm"><div class="ps-big">${S.ic(c.enabled ? 'computer' : ['computer', 'off'], 32)}<b>${h(c.name)}</b></div><label data-x="ad.obj.computer">Computer name (pre-Windows 2000):<input type="text" value="${h(c.name)}" disabled></label>
         <label data-x="ad.c.dns">DNS name:<input type="text" value="${h(c.name.toLowerCase())}.${h(S.DOMAIN)}" disabled></label>
         <label data-x="ad.c.dctype">DC Type:<input type="text" value="${c.parent === 'dc' ? 'Global Catalog' : 'Workstation or server'}" disabled></label>
         ${field('Description:', 'desc', d.desc, 'ad.col.desc')}
@@ -455,7 +526,7 @@
     });
     const err = msg => { S.alert('Active Directory Domain Services', msg, null, '⛔'); return false; };
     function draw() {
-      const head = `<p class="create-in" data-x="ad.nu.createin">📂 Create in: &nbsp; ${h(S.pathOf(parentId))}</p>`;
+      const head = `${createIn(parentId)}`;
       m.body.innerHTML = step === 1 ? `<div class="frm">${head}
           <div class="row2"><label data-x="ad.f.name">First name:<input type="text" data-f="first" value="${h(d.first)}"></label><label data-x="ad.f.name">Last name:<input type="text" data-f="last" value="${h(d.last)}"></label></div>
           <label data-x="ad.f.display">Full name:<input type="text" data-f="full" value="${h(d.full)}"></label>
@@ -517,7 +588,7 @@
   function newGroup(parentId) {
     S.modal({
       title: 'New Object - Group', width: 430,
-      body: `<div class="frm"><p class="create-in" data-x="ad.nu.createin">📂 Create in: &nbsp; ${h(S.pathOf(parentId))}</p>
+      body: `<div class="frm">${createIn(parentId, 'group')}
         <label data-x="ad.obj.group">Group name:<input type="text" id="ngn"></label>
         <label data-x="ad.col.desc">Description (what does it grant?):<input type="text" id="ngd"></label>
         <div class="row2"><fieldset data-x="ad.g.scope"><legend>Group scope</legend><label class="ck"><input type="radio" name="gs" value="Domain local"> Domain local</label><label class="ck"><input type="radio" name="gs" value="Global" checked> Global</label><label class="ck"><input type="radio" name="gs" value="Universal"> Universal</label></fieldset>
@@ -539,7 +610,7 @@
   function newOU(parentId) {
     S.modal({
       title: 'New Object - Organizational Unit', width: 400,
-      body: `<div class="frm"><p class="create-in" data-x="ad.nu.createin">📂 Create in: &nbsp; ${h(S.pathOf(parentId))}</p><label data-x="ad.ou">Name:<input type="text" id="non"></label>
+      body: `<div class="frm">${createIn(parentId, 'ou')}<label data-x="ad.ou">Name:<input type="text" id="non"></label>
         <label class="ck" data-x="ad.protect"><input type="checkbox" id="nop" checked> Protect container from accidental deletion</label></div>`,
       buttons: [{
         label: 'OK', primary: true, onClick: m => {

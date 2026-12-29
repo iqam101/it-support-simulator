@@ -1,6 +1,7 @@
 // =============================================================================
-// app.js — the shell around every simulated tool.
-//   * navigation between tools (Sim.go / Sim.render / Sim.commit)
+// app.js — the training layer around the simulated PC. (The desktop and its
+// windows live in desktop.js: Sim.go / Sim.render.)
+//   * Sim.commit — call after every change to the company
 //   * the Coach panel (Sim.explain = "what is this?", Sim.did = "what just happened?")
 //   * dialogs, right-click menus and toasts (Sim.modal / Sim.ctx / Sim.toast)
 //   * the game layer: XP, levels and rank (Sim.addXp / Sim.level)
@@ -12,29 +13,6 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   S.$ = $; S.$$ = $$;
   S.views = {};
-  S.view = 'home';
-
-  // ---------------------------------------------------------------------------
-  // Navigation and rendering
-  // ---------------------------------------------------------------------------
-  S.go = function (view) {
-    S.view = view;
-    try { localStorage.setItem('itsim.view', view); } catch (e) { /* ignore */ }
-    S.render();
-  };
-
-  // Redraw the current tool. Scroll positions of elements marked data-scroll are kept.
-  S.render = function () {
-    const stage = $('#stage');
-    const scroll = {};
-    $$('[data-scroll]', stage).forEach(el => scroll[el.dataset.scroll] = el.scrollTop);
-    stage.className = 'stage-' + S.view;
-    stage.onclick = stage.ondblclick = stage.oncontextmenu = null; // each tool wires its own handlers
-    S.views[S.view].render(stage);
-    $$('[data-scroll]', stage).forEach(el => { if (scroll[el.dataset.scroll]) el.scrollTop = scroll[el.dataset.scroll]; });
-    $$('#rail button').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
-    S.renderTop();
-  };
 
   // Call after every change to the company: save, redraw, and see if a ticket got fixed.
   S.commit = function () {
@@ -68,7 +46,7 @@
     if (after > before) {
       const L = S.LEVELS[after - 1];
       if (S.checkTickets) S.checkTickets();   // newly unlocked tickets may already be fixed
-      if (S.view === 'tickets' || S.view === 'home') S.render();
+      S.render('tickets'); S.render('home');
       S.modal({
         title: 'Promotion!', theme: 'fluent', width: 440,
         body: `<div class="levelup"><div class="levelup-star">⭐</div><h2>Level ${after}: ${h(L.name)}</h2><p>${h(L.blurb)}</p><p class="muted">New tickets have arrived in the Service Desk queue.</p></div>`,
@@ -146,11 +124,35 @@
   // ---------------------------------------------------------------------------
   // S.modal({title, body, buttons:[{label, primary, onClick(api)}], width, theme})
   // A button's onClick may return false to keep the dialog open (e.g. validation failed).
+  // Themes: 'win'    a classic Windows dialog box (Active Directory). Drag it by its title bar.
+  //         'fluent' a centred web dialog (Microsoft 365, service desk)
+  //         'panel'  a panel that slides in from the right edge, as the Microsoft 365 admin center does
+  const fitPanel = wrap => { const r = ($('.m3-body') || $('#stage')).getBoundingClientRect(); Object.assign(wrap.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto' }); };
+  S.fitPanels = () => $$('.panelwrap').forEach(fitPanel);   // the desktop calls this when a window moves
+
   S.modal = function (o) {
+    const theme = o.theme || 'win', panel = theme === 'panel';
     const wrap = document.createElement('div');
-    wrap.className = 'modal-wrap';
-    wrap.innerHTML = `<div class="modal ${o.theme || 'win'}" style="width:${o.width || 420}px"><div class="modal-title"><span>${h(o.title)}</span><button class="modal-x" title="Close">✕</button></div><div class="modal-body">${o.body || ''}</div><div class="modal-foot"></div></div>`;
-    const api = { root: wrap, body: $('.modal-body', wrap), close: () => wrap.remove(), $: s => $(s, wrap), $$: s => $$(s, wrap) };
+    wrap.className = 'modal-wrap w-' + (panel ? 'panel panelwrap' : theme);
+    wrap.innerHTML = `<div class="modal ${panel ? 'fluent panel' : theme} ${o.cls || ''}" style="width:${o.width || 420}px"><div class="modal-title"><span>${h(o.title)}</span><button class="modal-x" title="Close">${S.fi('close', 14)}</button></div><div class="modal-body">${o.body || ''}</div><div class="modal-foot"></div></div>`;
+    if (panel) fitPanel(wrap);
+    else {
+      // Windows dialogs can be dragged around by their title bar
+      const box = $('.modal', wrap);
+      let dx = 0, dy = 0;
+      $('.modal-title', wrap).onmousedown = e => {
+        if (e.target.closest('.modal-x')) return;
+        const sx = e.clientX - dx, sy = e.clientY - dy;
+        const mv = ev => { dx = ev.clientX - sx; dy = ev.clientY - sy; box.style.transform = `translate(${dx}px,${dy}px)`; };
+        const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+        addEventListener('mousemove', mv); addEventListener('mouseup', up);
+        e.preventDefault();
+      };
+    }
+    // A panel only covers its own browser window, so an invisible sheet keeps the rest of the desktop still while it is open.
+    const block = panel ? Object.assign(document.createElement('div'), { className: 'modal-block' }) : null;
+    if (block) $('#layer').appendChild(block);
+    const api = { root: wrap, body: $('.modal-body', wrap), close: () => { wrap.remove(); if (block) block.remove(); }, $: s => $(s, wrap), $$: s => $$(s, wrap) };
     const foot = $('.modal-foot', wrap);
     let primary = null;
     (o.buttons || [{ label: 'OK', primary: true }]).forEach(b => {
@@ -172,40 +174,58 @@
     if (first) first.focus(); else if (primary) primary.focus();
     return api;
   };
-  S.alert = (title, html, theme, icon) => S.modal({ title, theme, body: `<div class="msg"><div class="msg-ico">${icon || 'ℹ️'}</div><div>${html}</div></div>` });
+  // Message boxes. Windows ones get the familiar blue "i", yellow triangle or red cross;
+  // web ones get the thinner icons the Microsoft 365 portal uses.
+  const KIND = { '⛔': 'error', '⚠️': 'warn' };
+  const msgBody = (html, kind, theme) => `<div class="msg"><div class="msg-ico">${theme && theme !== 'win' ? `<span class="fl-ico ${kind}">${S.fi(kind, 26)}</span>` : S.ic(kind, 32)}</div><div>${html}</div></div>`;
+  S.alert = (title, html, theme, icon) => S.modal({ title, theme, cls: 'msgbox', body: msgBody(html, KIND[icon] || 'info', theme) });
   S.confirm = (title, html, onYes, theme) => S.modal({
-    title, theme, body: `<div class="msg"><div class="msg-ico">⚠️</div><div>${html}</div></div>`,
+    title, theme, cls: 'msgbox', body: msgBody(html, 'warn', theme),
     buttons: [{ label: 'Yes', primary: true, onClick: () => { onYes(); } }, { label: 'No' }]
   });
 
-  // S.ctx(mouseEvent, [{label, onClick, x, sep, disabled, bold}])
-  S.ctx = function (e, items) {
+  // S.ctx(mouseEvent, [{label, onClick, x, sep, disabled, bold, checked, sub:[...]}], anchorElement)
+  // A right-click menu. With an anchor element it drops down below it (menu bar menus).
+  // An item with "sub" opens a second menu beside it, like New ▸ in the real console.
+  // cls 'fl' draws it in the web style of the Microsoft 365 portal instead of the Windows style.
+  S.ctx = function (e, items, anchor, cls) {
     e.preventDefault();
     closeCtx();
+    const r = anchor && anchor.getBoundingClientRect();
+    showMenu(items, r ? r.left : e.clientX, r ? r.bottom : e.clientY, 0, cls);
+  };
+  function showMenu(items, x, y, depth, cls) {
+    $$('.ctx').filter(m => +m.dataset.depth >= depth).forEach(m => m.remove());
     const m = document.createElement('div');
-    m.className = 'ctx';
+    m.className = 'ctx ' + (cls || '');
+    m.dataset.depth = depth;
     items.forEach(it => {
       if (it.sep) { m.appendChild(Object.assign(document.createElement('div'), { className: 'ctx-sep' })); return; }
       const b = document.createElement('button');
-      b.textContent = it.label;
+      b.innerHTML = `<span class="ctx-ck">${it.checked ? '✓' : ''}</span><span class="ctx-l">${h(it.label)}</span>${it.sub ? '<span class="ctx-ar">▸</span>' : ''}`;
       if (it.bold) b.classList.add('bold');
       if (it.disabled) b.disabled = true;
       if (it.x) b.dataset.x = it.x;
-      b.onclick = () => { closeCtx(); it.onClick && it.onClick(); };
+      if (it.sub) b.onmouseenter = b.onclick = () => { const r = b.getBoundingClientRect(); showMenu(it.sub, r.right - 3, r.top - 3, depth + 1, cls); };
+      else {
+        b.onmouseenter = () => $$('.ctx').filter(x => +x.dataset.depth > depth).forEach(x => x.remove());
+        b.onclick = () => { closeCtx(); it.onClick && it.onClick(); };
+      }
       m.appendChild(b);
     });
     $('#layer').appendChild(m);
     const r = m.getBoundingClientRect();
-    m.style.left = Math.min(e.clientX, innerWidth - r.width - 6) + 'px';
-    m.style.top = Math.min(e.clientY, innerHeight - r.height - 6) + 'px';
-  };
+    m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 6)) + 'px';
+    m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  }
   function closeCtx() { $$('.ctx').forEach(m => m.remove()); }
-  document.addEventListener('mousedown', e => { if (!e.target.closest('.ctx')) closeCtx(); });
+  document.addEventListener('mousedown', e => { if (!(e.target.closest && e.target.closest('.ctx'))) closeCtx(); });
 
-  S.toast = function (html, kind) {
+  // A notification that slides in above the taskbar clock, like a Windows notification.
+  S.toast = function (html, kind, app) {
     const t = document.createElement('div');
     t.className = 'toast ' + (kind || '');
-    t.innerHTML = html;
+    t.innerHTML = `<div class="toast-h">${kind === 'xp' ? '⭐ Experience earned' : h(app || 'IT Support Simulator')}</div><div class="toast-b">${html}</div>`;
     $('#toasts').appendChild(t);
     while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();   // never bury the screen in toasts
     setTimeout(() => t.classList.add('out'), 4200);
@@ -216,15 +236,18 @@
   // S.pick({title, items:[{id,label,sub}], multi, theme, onPick(ids)})
   S.pick = function (o) {
     const chosen = new Set();
+    const win = !o.theme;   // the Windows version shows the object type and location rows of the real "Select…" dialog
     const m = S.modal({
-      title: o.title, theme: o.theme, width: 440,
-      body: `<div class="frm"><label ${o.x ? `data-x="${o.x}"` : ''}>${h(o.prompt || 'Type a name to search, then tick the ones you want:')}<input type="text" class="pick-q" placeholder="Search…"></label><div class="pick-list"></div></div>`,
+      title: o.title, theme: o.theme, width: win ? 470 : 440,
+      body: `<div class="${win ? 'frm objpick' : 'ffrm'}">${win ? `<label>Select this object type:<span class="inline"><input type="text" value="${h(o.types || 'Groups or Built-in security principals')}" disabled><button class="btn" disabled>Object Types…</button></span></label>
+        <label>From this location:<span class="inline"><input type="text" value="${h(S.DOMAIN)}" disabled><button class="btn" disabled>Locations…</button></span></label>` : ''}
+        <label ${o.x ? `data-x="${o.x}"` : ''}>${h(o.prompt || 'Type a name to search, then tick the ones you want:')}<input type="text" class="pick-q" placeholder="${win ? '' : 'Search…'}"></label><div class="pick-list"></div></div>`,
       buttons: [{ label: 'OK', primary: true, onClick: () => { if (!chosen.size) return false; o.onPick(Array.from(chosen)); } }, { label: 'Cancel' }]
     });
     const draw = () => {
       const q = m.$('.pick-q').value.toLowerCase();
       const list = o.items.filter(i => (i.label + ' ' + (i.sub || '')).toLowerCase().includes(q));
-      m.$('.pick-list').innerHTML = list.length ? list.map(i => `<label class="pick-row"><input type="${o.multi === false ? 'radio' : 'checkbox'}" name="pk" value="${h(i.id)}" ${chosen.has(i.id) ? 'checked' : ''}><span>${h(i.label)}</span><em>${h(i.sub || '')}</em></label>`).join('') : '<div class="pick-none">No matches found.</div>';
+      m.$('.pick-list').innerHTML = list.length ? list.map(i => `<label class="pick-row"><input type="${o.multi === false ? 'radio' : 'checkbox'}" name="pk" value="${h(i.id)}" ${chosen.has(i.id) ? 'checked' : ''}><span>${i.icon || ''}${h(i.label)}</span><em>${h(i.sub || '')}</em></label>`).join('') : '<div class="pick-none">No matches found.</div>';
       m.$$('.pick-row input').forEach(inp => inp.onchange = () => { if (o.multi === false) chosen.clear(); inp.checked ? chosen.add(inp.value) : chosen.delete(inp.value); });
     };
     m.$('.pick-q').oninput = draw;
@@ -242,17 +265,20 @@
       const done = S.TICKETS.filter(t => S.ticketStatus(t) === 'resolved').length;
       const open = avail.filter(t => S.ticketStatus(t) !== 'resolved');
       const locked = S.all('user').filter(u => u.locked).length;
-      root.innerHTML = `
+      root.innerHTML = S.frame.browser({
+        tab: 'Welcome - IT Support Simulator', host: 'intranet.' + S.MAIL, path: '/it/welcome', x: 'rail.home', fav: S.app('welcome', 14), body: `
       <div class="home" data-scroll="home">
         <section class="hero">
           <div>
             <div class="hero-k">Welcome to ${h(S.COMPANY)}</div>
             <h1>Your shift on the IT service desk</h1>
-            <p>This is a safe copy of a real company's IT systems. Nothing here is real, so you cannot break anything —
-            click around, try things, and the <b>Coach</b> on the right explains every screen, button and setting in detail.</p>
+            <p>This is your work PC, <b>BW-IT-01</b> — a safe copy of a real company's IT systems. Nothing here is real, so you cannot break anything.
+            Open programs from the <b>desktop icons</b>, the <b>Start menu</b> or the <b>taskbar</b>; move, resize and close their windows as you would on any PC.
+            The <b>Coach</b> on the right explains every screen, button and setting in detail.</p>
             <div class="hero-actions">
-              <button class="big primary" data-go="tickets" data-x="rail.tickets">🎫 Open the ticket queue (${open.length} waiting)</button>
-              <button class="big" data-go="kb" data-x="rail.kb">📚 Read the playbook first</button>
+              <button class="big primary" data-go="tickets" data-x="rail.tickets">${S.app('desk', 20)} Open the ticket queue (${open.length} waiting)</button>
+              <button class="big" data-go="training" data-x="rail.training">${S.app('training', 20)} Start training</button>
+              <button class="big" data-go="kb" data-x="rail.kb">${S.app('kb', 20)} Read the playbook first</button>
             </div>
           </div>
           <div class="rank-card" data-x="shell.xp">
@@ -275,12 +301,14 @@
 
         <h2 class="sec">Your tools</h2>
         <div class="tiles">
-          <button class="tile" data-go="tickets" data-x="rail.tickets"><i>🎫</i><h4>Service Desk</h4><p>The ticket queue: who needs help, how urgent it is, and how to solve it.</p></button>
-          <button class="tile" data-go="ad" data-x="rail.ad"><i>🗂️</i><h4>Active Directory</h4><p>Users, groups and computers on the company network. Reset passwords, unlock accounts, manage access.</p></button>
-          <button class="tile" data-go="m365" data-x="rail.m365"><i>☁️</i><h4>Microsoft 365 admin center</h4><p>Email, Teams and Office licences, MFA, shared mailboxes and admin roles in the cloud.</p></button>
-          <button class="tile" data-go="term" data-x="rail.term"><i>⌨️</i><h4>Terminal</h4><p>Run real support commands — ipconfig, ping, gpupdate and PowerShell — against the simulated network.</p></button>
-          <button class="tile" data-go="kb" data-x="rail.kb"><i>📚</i><h4>Knowledge Base</h4><p>The team playbook: step-by-step procedures and the reasons behind them.</p></button>
+          <button class="tile" data-go="tickets" data-x="rail.tickets"><i>${S.app('desk', 30)}</i><h4>Service Desk</h4><p>The ticket queue: who needs help, how urgent it is, and how to solve it.</p></button>
+          <button class="tile" data-go="ad" data-x="rail.ad"><i>${S.app('ad', 30)}</i><h4>Active Directory</h4><p>Users, groups and computers on the company network. Reset passwords, unlock accounts, manage access.</p></button>
+          <button class="tile" data-go="m365" data-x="rail.m365"><i>${S.app('m365', 30)}</i><h4>Microsoft 365 admin center</h4><p>Email, Teams and Office licences, MFA, shared mailboxes and admin roles in the cloud.</p></button>
+          <button class="tile" data-go="term" data-x="rail.term"><i>${S.app('term', 30)}</i><h4>Windows PowerShell</h4><p>Run real support commands — ipconfig, ping, gpupdate and PowerShell — against the simulated network.</p></button>
+          <button class="tile" data-go="kb" data-x="rail.kb"><i>${S.app('kb', 30)}</i><h4>Knowledge Base</h4><p>The team playbook: step-by-step procedures and the reasons behind them.</p></button>
         </div>
+        <p class="minis-h">Also installed on this PC — the other programs a first- and second-line technician uses every day:</p>
+        <div class="minis">${Object.keys(S.APPS).filter(a => S.APPS[a].group && S.views[a]).map(a => `<button data-go="${a}" data-x="${S.APPS[a].x}">${S.app(S.APPS[a].icon, 22)}<span>${S.APPS[a].name}</span></button>`).join('')}</div>
 
         <h2 class="sec">How Brightwave's IT fits together <span>— click any box</span></h2>
         <div class="arch">
@@ -310,7 +338,7 @@
           </div>
         </div>
         <p class="disclaimer">Independent training simulation. Brightwave Logistics, its staff and its data are fictional. Not affiliated with or endorsed by Microsoft; product names are used only to describe what is being simulated.</p>
-      </div>`;
+      </div>` });
       $$('[data-go]', root).forEach(b => b.onclick = () => S.go(b.dataset.go));
     }
   };
@@ -361,16 +389,12 @@
   // ---------------------------------------------------------------------------
   S.boot = function () {
     initUpdater();
-    $$('#rail button').forEach(b => b.onclick = () => S.go(b.dataset.view));
     $('#coach-pin').onclick = () => { S.pinned = !S.pinned; $('#coach-pin').classList.toggle('on', S.pinned); $('#coach-pin').textContent = S.pinned ? '📌 Pinned' : '📌 Pin'; };
     $('#btn-reset').onclick = () => S.confirm('Reset simulation', 'This puts the whole company back to how it was on day one and <b>clears your XP and ticket progress</b>.<br><br>Do you want to start again?', () => {
-      S.reset(); S.toast('Simulation reset to day one.'); renderLog(); S.go('home');
+      S.reset(); S.toast('Simulation reset to day one.'); renderLog(); S.render(); S.go('home');
     }, 'fluent');
-    let v = 'home';
-    try { v = localStorage.getItem('itsim.view') || 'home'; } catch (e) { /* ignore */ }
-    if (!S.views[v]) v = 'home';
     S.explain('coach.welcome', true);
     renderLog();
-    S.go(v);
+    S.desktop();
   };
 })();

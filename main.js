@@ -12,7 +12,7 @@
 //   If a release needs a newer .exe (bundle.minShell), the user is sent to the
 //   download page instead.
 // =============================================================================
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -126,6 +126,28 @@ ipcMain.handle('update:check', safe(async () => { const r = await check(); delet
 ipcMain.handle('update:apply', safe(apply));
 ipcMain.handle('update:open', () => { shell.openExternal(`https://github.com/${REPO}/releases/latest`); return { ok: true }; });
 
+// ---------------------------------------------------------------------------
+// AI features (optional). The OpenRouter API key is kept on this side: stored
+// encrypted with the Windows account in the user's data folder, and used only
+// for requests to openrouter.ai. The page can ask "is a key saved?" and "ask
+// the model this", but it can never read the key back. See ai-main.js.
+// ---------------------------------------------------------------------------
+let aiApi = null;
+const ai = () => aiApi || (aiApi = require('./ai-main.js')({ file: path.join(app.getPath('userData'), 'ai.json'), safeStorage, fs, fetch }));
+// Only the simulator's own page (loaded from local files, in the main frame) may use these.
+const fromApp = e => !!(win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame && e.senderFrame === win.webContents.mainFrame && String(e.senderFrame.url).startsWith('file:'));
+const aiCall = fn => async (e, arg) => {
+  if (!fromApp(e)) return { ok: false, error: 'Not allowed.' };
+  try { return await fn(arg); } catch (err) { return { ok: false, error: 'The AI request failed unexpectedly.' }; }
+};
+ipcMain.handle('ai:status', aiCall(() => ai().status()));
+ipcMain.handle('ai:setKey', aiCall(k => ai().setKey(k)));
+ipcMain.handle('ai:clearKey', aiCall(() => ai().clearKey()));
+ipcMain.handle('ai:setModel', aiCall(m => ai().setModel(m)));
+ipcMain.handle('ai:models', aiCall(() => ai().models()));
+ipcMain.handle('ai:chat', aiCall(req => ai().chat(req)));
+ipcMain.handle('ai:openKeys', aiCall(() => { shell.openExternal('https://openrouter.ai/settings/keys'); return { ok: true }; }));
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1480,
@@ -136,7 +158,7 @@ function createWindow() {
     title: 'IT Support Simulator',
     autoHideMenuBar: true,
     webPreferences: {
-      // The page never gets Node.js. It can only call the update functions in preload.js.
+      // The page never gets Node.js. It can only call the update and AI functions in preload.js.
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
