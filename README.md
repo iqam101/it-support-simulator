@@ -152,6 +152,31 @@ The AI features need the desktop program from version 1.2.0 (they are not in the
 preview, and an older `.exe` that only received a content update shows a "newer version needed"
 note instead).
 
+## CorporateCraft (mini game)
+
+For a break between tickets: **CorporateCraft** is on the desktop and in the Start menu under
+*Games*. It is a small block-building game of its own, set in an empty office unit that
+Brightwave has rented.
+
+1. **Break** what the last tenant left behind (crates, scrap, old electronics) to collect materials.
+2. **Make** walls, desks and IT equipment from them at the workbench.
+3. **Build** the branch office block by block on an 18 x 18 floor, up to six blocks high.
+
+Six work orders give the building a purpose: clear the site, seat the team, build and fit out a
+server room, run the cabling and cover the office with Wi-Fi. The game checks them by itself and
+each pays XP once. *Cable view* shows what is on the network, and the Coach explains what every
+piece of equipment is for in a real office. *Free build* gives unlimited blocks (no XP).
+
+| Control | What it does |
+|---|---|
+| Left click | Use what is selected: place a block, or break with the hammer |
+| Right click | Break or pick up |
+| `1`–`9`, `0`, mouse wheel | Choose from the bar |
+| `Q` / `E` | Turn the view |
+| `X` | Cable view |
+
+The building is saved separately from the simulation, so *Reset* does not flatten it.
+
 ## How the code is organised
 
 ```
@@ -165,6 +190,7 @@ app/js/data.js       The simulated company + saved state
 app/js/explain.js    Coach explanations for the desktop, AD, Microsoft 365, terminal, tickets
 app/js/explain-*.js  Coach explanations for the other programs (add new ones here)
 app/js/icons.js      Drawn icons (inline SVG): Windows-style, web-portal style, program icons
+app/js/glyphs.js     Small one-colour line symbols (used instead of emoji): Sim.gl('name')
 app/js/app.js        Training layer: Coach, dialogs, menus, notifications, XP, Welcome page
 app/js/desktop.js    The Windows desktop: app windows, taskbar, Start menu, desktop icons
 app/js/ad.js         Active Directory console
@@ -188,6 +214,7 @@ app/js/apps-srvad.js   AD Sites and Services, Domains and Trusts, Administrative
 app/js/terminal-server.js  The Windows Server commands of the terminal
 app/js/training.js   Training mode: fault library, practice cases, shifts, task lists, marking
 app/js/ai.js         AI settings dialog, AI-written cases, AI coach chat
+app/js/craft.js      CorporateCraft, the mini game (styling in app/css/craft.css)
 tools/               Dev helpers (release builder, browser preview server, key checker)
 ```
 

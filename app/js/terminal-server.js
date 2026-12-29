@@ -466,7 +466,7 @@
       if (verb !== 'start' && v.lock) return err(`${tok[0]} : Service '${v.d} (${v.n})' cannot be stopped due to the following error: Cannot stop ${v.n} service on computer '.'. Access is denied.`);
       const was = S.svc.state(c, v.n), on = verb !== 'stop';
       S.svc.set(c, v.n, { state: on ? 'Running' : '' });      dim('# (no output = success)');
-      S.did(`${verb === 'stop' ? 'Stopped' : verb === 'start' ? 'Started' : 'Restarted'} ${v.d} on ${c.name}`, `<p>${S.h(v.desc || v.d)}</p>${on && was !== 'Running' ? '<p>✅ It was not running. It is running again — now find out <b>why</b> it stopped (System event log, source Service Control Manager).</p>' : on ? '<p>Restarting a service on a server interrupts whoever is using it for a few seconds.</p>' : '<p>⚠️ Whatever this service did for the network has stopped.</p>'}`);
+      S.did(`${verb === 'stop' ? 'Stopped' : verb === 'start' ? 'Started' : 'Restarted'} ${v.d} on ${c.name}`, `<p>${S.h(v.desc || v.d)}</p>${on && was !== 'Running' ? '<p><gl-i class=ok></gl-i> It was not running. It is running again — now find out <b>why</b> it stopped (System event log, source Service Control Manager).</p>' : on ? '<p>Restarting a service on a server interrupts whoever is using it for a few seconds.</p>' : '<p><gl-i class=warn></gl-i> Whatever this service did for the network has stopped.</p>'}`);
       S.commit(); k.changed();
     }
   };

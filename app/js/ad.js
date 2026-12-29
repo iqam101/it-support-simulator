@@ -27,7 +27,7 @@
   const typeText = o => o.type === 'user' ? 'User' : o.type === 'computer' ? 'Computer' : `${o.gtype} Group - ${o.scope}`;
   const objX = o => o.type === 'group' ? 'ad.obj.group' : o.type === 'computer' ? (o.enabled ? 'ad.obj.computer' : 'ad.obj.computer.disabled') : (o.locked ? 'ad.obj.user.locked' : !o.enabled ? 'ad.obj.user.disabled' : 'ad.obj.user');
   const syncNote = u => u.type !== 'user' ? '' : S.inSyncScope(u)
-    ? '<p class="sync">🔄 This account is in the OU that Entra Connect synchronises, so the change is copied to Microsoft 365 at the next sync cycle (up to 30 minutes in real life; instant in this simulator).</p>'
+    ? '<p class="sync"><gl-i class=sync></gl-i> This account is in the OU that Entra Connect synchronises, so the change is copied to Microsoft 365 at the next sync cycle (up to 30 minutes in real life; instant in this simulator).</p>'
     : '<p class="sync">This account is outside the synchronised OU, so Microsoft 365 never sees it.</p>';
 
   // ---------------------------------------------------------------------------
@@ -252,9 +252,9 @@
       buttons: [{
         label: 'OK', primary: true, onClick: m => {
           const p1 = m.$('#rp1').value, p2 = m.$('#rp2').value, must = m.$('#rpm').checked;
-          if (p1 !== p2) { S.alert('Active Directory Domain Services', 'The New and Confirm passwords must match. Please re-type them.', null, '⛔'); return false; }
-          if (!S.pwOk(p1, u.sam)) { S.alert('Active Directory Domain Services', `Windows cannot complete the password change for ${h(u.display)} because:<br><br>The password does not meet the password policy requirements. Check the minimum password length, password complexity and password history requirements.`, null, '⛔'); S.explain('ad.rp.policy', true); return false; }
-          if (must && u.pwdNeverExpires) { S.alert('Active Directory Domain Services', 'This account has "Password never expires" set, so the user will not be required to change the password at next logon. Untick one of the two options.', null, '⚠️'); return false; }
+          if (p1 !== p2) { S.alert('Active Directory Domain Services', 'The New and Confirm passwords must match. Please re-type them.', null, 'error'); return false; }
+          if (!S.pwOk(p1, u.sam)) { S.alert('Active Directory Domain Services', `Windows cannot complete the password change for ${h(u.display)} because:<br><br>The password does not meet the password policy requirements. Check the minimum password length, password complexity and password history requirements.`, null, 'error'); S.explain('ad.rp.policy', true); return false; }
+          if (must && u.pwdNeverExpires) { S.alert('Active Directory Domain Services', 'This account has "Password never expires" set, so the user will not be required to change the password at next logon. Untick one of the two options.', null, 'warn'); return false; }
           S.act.resetPassword(u, must, m.$('#rpu').checked);
           S.commit();
           S.alert('Active Directory Domain Services', `The password for ${h(u.display)} has been changed.`);
@@ -288,9 +288,9 @@
   function del(id) {
     const o = S.obj(id), c = S.container(id);
     if (c) {
-      if (c.kind !== 'ou') return S.alert('Active Directory Domain Services', 'Built-in containers cannot be deleted.', null, '⛔');
-      if (c.protected) { S.explain('ad.protect', true); return S.alert('Active Directory Domain Services', `You do not have sufficient privileges to delete ${h(c.name)}, or this object is protected from accidental deletion.`, null, '⛔'); }
-      if (kids(id).length || S.state.objects.some(x => x.parent === id)) return S.alert('Active Directory Domain Services', 'This OU still contains objects. Move or delete them first.', null, '⛔');
+      if (c.kind !== 'ou') return S.alert('Active Directory Domain Services', 'Built-in containers cannot be deleted.', null, 'error');
+      if (c.protected) { S.explain('ad.protect', true); return S.alert('Active Directory Domain Services', `You do not have sufficient privileges to delete ${h(c.name)}, or this object is protected from accidental deletion.`, null, 'error'); }
+      if (kids(id).length || S.state.objects.some(x => x.parent === id)) return S.alert('Active Directory Domain Services', 'This OU still contains objects. Move or delete them first.', null, 'error');
       return S.confirm('Active Directory Domain Services', `Are you sure you want to delete the Organizational Unit named '${h(c.name)}'?`, () => {
         S.state.containers = S.state.containers.filter(x => x.id !== id); if (ui.sel === id) ui.sel = c.parent; ui.pick = null;
         S.did(`Deleted OU ${c.name}`, '<p>The empty OU was removed from the directory. Any Group Policy that was linked to it no longer applies to anything.</p>'); S.commit();
@@ -298,7 +298,7 @@
     }
     if (!o) return;
     if (['u-admin', 'u-guest', 'u-krbtgt', 'u-you', 'c-dc01', 'c-dc02', 'c-it01'].includes(id) || (o.type === 'group' && (o.parent === 'builtin' || o.parent === 'users'))) {
-      return S.alert('Active Directory Domain Services', `${h(S.nameOf(o))} is a critical object in this simulation and cannot be deleted. In a real domain, deleting built-in accounts, domain controllers or your own admin account can take the whole company offline.`, null, '⛔');
+      return S.alert('Active Directory Domain Services', `${h(S.nameOf(o))} is a critical object in this simulation and cannot be deleted. In a real domain, deleting built-in accounts, domain controllers or your own admin account can take the whole company offline.`, null, 'error');
     }
     const kind = o.type === 'user' ? 'User' : o.type === 'group' ? 'Group' : 'Computer';
     S.explain('ad.tb.delete', true);
@@ -443,10 +443,10 @@
 
     function apply() {
       const sam = d.sam.trim();
-      if (!sam || !d.display.trim()) { S.alert('Active Directory Domain Services', 'The logon name and display name cannot be empty.', null, '⛔'); return false; }
-      if (S.all('user').some(x => x.id !== u.id && x.sam.toLowerCase() === sam.toLowerCase())) { S.alert('Active Directory Domain Services', `The user logon name "${h(sam)}" is already in use in this enterprise. Choose another logon name.`, null, '⛔'); return false; }
-      if (d.mustChange && d.pwdNeverExpires) { S.alert('Active Directory Domain Services', 'You have selected both "Password never expires" and "User must change password at next logon". These options conflict — choose one.', null, '⚠️'); return false; }
-      if (d.mustChange && d.cannotChange) { S.alert('Active Directory Domain Services', 'You cannot select both "User must change password at next logon" and "User cannot change password" for the same user.', null, '⚠️'); return false; }
+      if (!sam || !d.display.trim()) { S.alert('Active Directory Domain Services', 'The logon name and display name cannot be empty.', null, 'error'); return false; }
+      if (S.all('user').some(x => x.id !== u.id && x.sam.toLowerCase() === sam.toLowerCase())) { S.alert('Active Directory Domain Services', `The user logon name "${h(sam)}" is already in use in this enterprise. Choose another logon name.`, null, 'error'); return false; }
+      if (d.mustChange && d.pwdNeverExpires) { S.alert('Active Directory Domain Services', 'You have selected both "Password never expires" and "User must change password at next logon". These options conflict — choose one.', null, 'warn'); return false; }
+      if (d.mustChange && d.cannotChange) { S.alert('Active Directory Domain Services', 'You cannot select both "User must change password at next logon" and "User cannot change password" for the same user.', null, 'warn'); return false; }
       const notes = [];
       if (d.first !== u.first || d.last !== u.last || d.display !== u.display) notes.push(`Name changed to <b>${h(d.display)}</b>. Their email address and logon name do not change unless you also change the logon name.`);
       if (sam !== u.sam) notes.push(`Logon name changed from <code>${h(u.sam)}</code> to <code>${h(sam)}</code>. The user must sign in with the new name from now on; their profile, SID and access stay the same.`);
@@ -501,7 +501,7 @@
         <label data-x="ad.c.dns">DNS name:<input type="text" value="${h(c.name.toLowerCase())}.${h(S.DOMAIN)}" disabled></label>
         <label data-x="ad.c.dctype">DC Type:<input type="text" value="${c.parent === 'dc' ? 'Global Catalog' : 'Workstation or server'}" disabled></label>
         ${field('Description:', 'desc', d.desc, 'ad.col.desc')}
-        <table class="attrs"><tr data-x="ad.a.lastlogon"><th>Last logon</th><td>${S.fmtDate(c.lastLogon)}</td></tr><tr data-x="ad.c.secure"><th>Secure channel</th><td>${c.trustBroken ? '⚠️ Broken — trust relationship failed' : 'Healthy'}</td></tr><tr data-x="ad.m.disable"><th>Account</th><td>${c.enabled ? 'Enabled' : 'Disabled'}</td></tr></table></div>`;
+        <table class="attrs"><tr data-x="ad.a.lastlogon"><th>Last logon</th><td>${S.fmtDate(c.lastLogon)}</td></tr><tr data-x="ad.c.secure"><th>Secure channel</th><td>${c.trustBroken ? '<gl-i class=warn></gl-i> Broken — trust relationship failed' : 'Healthy'}</td></tr><tr data-x="ad.m.disable"><th>Account</th><td>${c.enabled ? 'Enabled' : 'Disabled'}</td></tr></table></div>`;
       if (tab === 'Operating System') return `<div class="frm"><label data-x="ad.c.os">Name:<input type="text" value="${h(c.os)}" disabled></label><label data-x="ad.c.os">Version:<input type="text" value="${c.os.includes('11') ? '10.0 (22631)' : c.os.includes('2019') ? '10.0 (17763)' : '10.0 (20348)'}" disabled></label></div>`;
       return `<div class="frm"><label data-x="ad.c.managed">Managed by / assigned user:<select data-f="user"><option value="">(nobody)</option>${S.all('user').filter(x => x.parent && S.inSyncScope(x)).map(x => `<option value="${x.id}" ${d.user === x.id ? 'selected' : ''}>${h(x.display)}</option>`).join('')}</select></label></div>`;
     }, () => {
@@ -524,7 +524,7 @@
       title: 'New Object - User', width: 450, body: '',
       buttons: [{ label: '< Back', onClick: () => { if (step > 1) { step--; draw(); } return false; } }, { label: 'Next >', primary: true, onClick: () => next() }, { label: 'Cancel' }]
     });
-    const err = msg => { S.alert('Active Directory Domain Services', msg, null, '⛔'); return false; };
+    const err = msg => { S.alert('Active Directory Domain Services', msg, null, 'error'); return false; };
     function draw() {
       const head = `${createIn(parentId)}`;
       m.body.innerHTML = step === 1 ? `<div class="frm">${head}
@@ -579,7 +579,7 @@
       };
       S.state.objects.push(u);
       ui.sel = parentId; ui.pick = u.id;
-      S.did(`Created user ${u.display}`, `<p>A new user object was written to <code>${h(S.pathOf(parentId))}</code> with logon name <code>${h(u.sam)}</code> and a brand-new SID.</p><p>A new account belongs only to <b>Domain Users</b>. It has no access to department shares, printers or VPN until you add it to the right <b>groups</b>, and no mailbox or Office apps until it has a Microsoft 365 <b>licence</b>.</p>${S.inSyncScope(u) ? '<p class="sync">🔄 This OU is synchronised, so the account now also appears in the Microsoft 365 admin center (unlicensed).</p>' : '<p class="sync">⚠️ This container is <b>not</b> synchronised to Microsoft 365. Staff accounts belong under Brightwave › Staff › (department), otherwise they never get a mailbox.</p>'}<p>Next: open the user\'s Properties to fill in job title, department and manager.</p>`);
+      S.did(`Created user ${u.display}`, `<p>A new user object was written to <code>${h(S.pathOf(parentId))}</code> with logon name <code>${h(u.sam)}</code> and a brand-new SID.</p><p>A new account belongs only to <b>Domain Users</b>. It has no access to department shares, printers or VPN until you add it to the right <b>groups</b>, and no mailbox or Office apps until it has a Microsoft 365 <b>licence</b>.</p>${S.inSyncScope(u) ? '<p class="sync"><gl-i class=sync></gl-i> This OU is synchronised, so the account now also appears in the Microsoft 365 admin center (unlicensed).</p>' : '<p class="sync"><gl-i class=warn></gl-i> This container is <b>not</b> synchronised to Microsoft 365. Staff accounts belong under Brightwave › Staff › (department), otherwise they never get a mailbox.</p>'}<p>Next: open the user\'s Properties to fill in job title, department and manager.</p>`);
       S.commit();
     }
     draw();
@@ -597,7 +597,7 @@
         label: 'OK', primary: true, onClick: m => {
           const name = m.$('#ngn').value.trim();
           if (!name) return false;
-          if (S.findGroup(name)) { S.alert('Active Directory Domain Services', 'A group with this name already exists. Group names must be unique in the domain.', null, '⛔'); return false; }
+          if (S.findGroup(name)) { S.alert('Active Directory Domain Services', 'A group with this name already exists. Group names must be unique in the domain.', null, 'error'); return false; }
           const g = { id: S.uid('g'), type: 'group', name, parent: parentId, desc: m.$('#ngd').value, members: [], scope: m.$('input[name=gs]:checked').value, gtype: m.$('input[name=gt]:checked').value };
           S.state.objects.push(g); ui.sel = parentId; ui.pick = g.id;
           S.did(`Created group ${name}`, `<p>An empty ${h(g.scope)} ${h(g.gtype)} group. A group does nothing by itself: an admin still has to grant the <b>group</b> permission on a folder, printer or app, and then add people to it.</p><p>Always fill in the description — in six months nobody remembers what "Group-7" was for.</p>`);
@@ -616,7 +616,7 @@
         label: 'OK', primary: true, onClick: m => {
           const name = m.$('#non').value.trim();
           if (!name) return false;
-          if (kids(parentId).some(c => c.name.toLowerCase() === name.toLowerCase())) { S.alert('Active Directory Domain Services', 'An OU with this name already exists here.', null, '⛔'); return false; }
+          if (kids(parentId).some(c => c.name.toLowerCase() === name.toLowerCase())) { S.alert('Active Directory Domain Services', 'An OU with this name already exists here.', null, 'error'); return false; }
           const c = { id: S.uid('ou'), name, kind: 'ou', parent: parentId, protected: m.$('#nop').checked };
           S.state.containers.push(c); ui.open[parentId] = 1; ui.sel = c.id; ui.pick = null;
           S.did(`Created OU ${name}`, '<p>An Organizational Unit is a folder for directory objects. Its two real purposes are: <b>linking Group Policy</b> to everything inside it, and <b>delegating</b> admin rights (for example letting the helpdesk reset passwords only in the Staff OU).</p><p>OUs do <b>not</b> grant access to anything — that is what groups are for.</p>');

@@ -223,7 +223,7 @@
   m('m.u.username', 'Username and email', 'The primary sign-in name and email address, plus any aliases.');
   m('m.u.alias', 'Email alias', 'An extra address that delivers to the same mailbox. For example, keep the old address working after a name change, or give someone sales@ as well as their own.');
   m('m.u.contact', 'Contact information', 'Name, job title and department as shown in the address book. Read-only here for synced users.');
-  m('m.u.groups', 'Groups', 'Cloud groups this user belongs to, plus (marked 🔄) security groups synced from Active Directory.');
+  m('m.u.groups', 'Groups', 'Cloud groups this user belongs to, plus (marked <gl-i class=sync></gl-i>) security groups synced from Active Directory.');
   m('m.u.roles', 'Admin roles', '"No administrator access" is the normal state for staff. IT staff get specific roles so they can do their job without being all-powerful.');
   m('m.u.mfa', 'Multifactor authentication', 'A second proof of identity after the password — at Brightwave, approving a prompt in the Microsoft Authenticator app. It stops attackers who only have a stolen password.');
   m('m.u.mfareset', 'Require re-register MFA', 'Clears the user\'s registered authenticator so they set it up again at next sign-in. The fix for a new, lost or broken phone.', { warn: 'This is the single most abused helpdesk action. Verify identity by call-back or manager confirmation every time.', real: 'In the real product this lives in the Entra admin center › Users › Authentication methods.' });

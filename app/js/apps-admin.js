@@ -57,12 +57,12 @@
           const name = m.$('#cc-name').value.trim().replace(/^\\\\/, ''), c = S.findComputer(name);
           const title = S.APPS[app].name;
           if (!name) return false;
-          if (!c) { S.alert(title, fail({ name: name.toUpperCase() }, 'name'), null, '⛔'); return false; }
+          if (!c) { S.alert(title, fail({ name: name.toUpperCase() }, 'name'), null, 'error'); return false; }
           if (c.id === S.MYPC) { S.openOn(app, S.MYPC); return; }
-          if (!S.reachable(c)) { S.alert(title, fail(c, 'net'), null, '⛔'); S.explain(key, true); return false; }
-          if (c.trustBroken) { S.alert(title, fail(c, 'trust'), null, '⛔'); S.explain(key, true); return false; }
+          if (!S.reachable(c)) { S.alert(title, fail(c, 'net'), null, 'error'); S.explain(key, true); return false; }
+          if (c.trustBroken) { S.alert(title, fail(c, 'trust'), null, 'error'); S.explain(key, true); return false; }
           const why = check && check(c);
-          if (why) { S.alert(title, fail(c, why), null, '⛔'); S.explain(key, true); return false; }
+          if (why) { S.alert(title, fail(c, why), null, 'error'); S.explain(key, true); return false; }
           S.openOn(app, c.id, 'mmc');
           if (done) done(c);
         }
@@ -205,7 +205,7 @@
   function svcStart(c, s, after) {
     if (startOf(c, s) === 'Disabled') {
       S.explain('svc.err.1058', true);
-      return S.alert('Services', `Windows could not start the ${h(s.d)} service on ${h(onWhat())}.<br><br>Error 1058: The service cannot be started, either because it is disabled or because it has no enabled devices associated with it.`, null, '⛔');
+      return S.alert('Services', `Windows could not start the ${h(s.d)} service on ${h(onWhat())}.<br><br>Error 1058: The service cannot be started, either because it is disabled or because it has no enabled devices associated with it.`, null, 'error');
     }
     progress(s, 'start', () => {
       const had = { dns: c.issues.dns, dhcp: c.issues.dhcp, spooler: c.issues.spooler };
@@ -214,9 +214,9 @@
       setSvc(c, s, 'Running');
       S.did(`Started ${s.d} on ${c.name}`, (WHY[s.n] ? WHY[s.n](true) : generic(s, true)) +
         (need.length ? `<p>It depends on ${need.map(d => '<b>' + h(d.d) + '</b>').join(' and ')}, so Windows started ${need.length > 1 ? 'those' : 'that'} first.</p>` : '') +
-        (s.n === 'Spooler' && had.spooler ? '<p>✅ It was stopped on this PC — that is why the printers had disappeared.</p>' : '') +
-        (s.n === 'Dnscache' && had.dns ? '<p>✅ This PC was holding a <b>stale address</b> for the intranet in its cache. The cache is empty now, so the intranet opens again.</p>' : '') +
-        (s.n === 'Dhcp' && had.dhcp ? `<p>✅ This PC had no address from the network (it had given itself a 169.254.x.x one). It has now been leased <code>${h(c.ip)}</code>.</p>` : ''));
+        (s.n === 'Spooler' && had.spooler ? '<p><gl-i class=ok></gl-i> It was stopped on this PC — that is why the printers had disappeared.</p>' : '') +
+        (s.n === 'Dnscache' && had.dns ? '<p><gl-i class=ok></gl-i> This PC was holding a <b>stale address</b> for the intranet in its cache. The cache is empty now, so the intranet opens again.</p>' : '') +
+        (s.n === 'Dhcp' && had.dhcp ? `<p><gl-i class=ok></gl-i> This PC had no address from the network (it had given itself a 169.254.x.x one). It has now been leased <code>${h(c.ip)}</code>.</p>` : ''));
       S.commit(); if (after) after();
     });
   }
@@ -227,7 +227,7 @@
       deps.forEach(d => setSvc(c, d, ''));
       setSvc(c, s, '');
       if (restart) { const had = { dns: c.issues.dns, dhcp: c.issues.dhcp }; setSvc(c, s, 'Running'); deps.forEach(d => setSvc(c, d, 'Running'));
-        S.did(`Restarted ${s.d} on ${c.name}`, `<p>A restart is a stop followed by a start: the service's process ends, everything it held in memory is thrown away, and a fresh copy starts.</p>` + (WHY[s.n] ? WHY[s.n](true) : '') + (s.n === 'Dnscache' && had.dns ? '<p>✅ The stale intranet address this PC had cached is gone.</p>' : '') + (s.n === 'Dhcp' && had.dhcp ? `<p>✅ The PC now has the address <code>${h(c.ip)}</code> from the DHCP server.</p>` : '') + (deps.length ? `<p>${deps.map(d => h(d.d)).join(', ')} depend${deps.length > 1 ? '' : 's'} on it and ${deps.length > 1 ? 'were' : 'was'} restarted too.</p>` : ''));
+        S.did(`Restarted ${s.d} on ${c.name}`, `<p>A restart is a stop followed by a start: the service's process ends, everything it held in memory is thrown away, and a fresh copy starts.</p>` + (WHY[s.n] ? WHY[s.n](true) : '') + (s.n === 'Dnscache' && had.dns ? '<p><gl-i class=ok></gl-i> The stale intranet address this PC had cached is gone.</p>' : '') + (s.n === 'Dhcp' && had.dhcp ? `<p><gl-i class=ok></gl-i> The PC now has the address <code>${h(c.ip)}</code> from the DHCP server.</p>` : '') + (deps.length ? `<p>${deps.map(d => h(d.d)).join(', ')} depend${deps.length > 1 ? '' : 's'} on it and ${deps.length > 1 ? 'were' : 'was'} restarted too.</p>` : ''));
       } else S.did(`Stopped ${s.d} on ${c.name}`, (WHY[s.n] ? WHY[s.n](false) : generic(s, false)) + (deps.length ? `<p>These services need it, so Windows stopped them as well: ${deps.map(d => '<b>' + h(d.d) + '</b>').join(', ')}.</p>` : ''));
       S.commit(); if (after) after();
     });
@@ -683,7 +683,7 @@
           m.$$('[data-lv]').forEach(b => lv[b.dataset.lv] = b.checked);
           for (const part of idText.split(',').map(s => s.trim()).filter(Boolean)) {
             const r = /^(-)?(\d+)(?:-(\d+))?$/.exec(part);
-            if (!r) { S.alert('Event Viewer', 'The Event ID filter is not valid. Use numbers and ranges separated by commas, for example <b>4740,4771</b> or <b>7000-7045</b>.', null, '⛔'); return false; }
+            if (!r) { S.alert('Event Viewer', 'The Event ID filter is not valid. Use numbers and ranges separated by commas, for example <b>4740,4771</b> or <b>7000-7045</b>.', null, 'error'); return false; }
             if (r[1]) exc.push(+r[2]); else inc.push([+r[2], +(r[3] || r[2])]);
           }
           const on = Object.keys(lv).filter(k => lv[k]);
@@ -850,7 +850,7 @@
   const DM = 'Device Manager';
   // Over the network Device Manager can only LOOK, exactly as in real Windows. Hands-on (your PC, Quick Assist, at the desk) it can change things.
   const READONLY = 'Device Manager is running in read-only mode because you are running it on a remote computer. To uninstall devices or to change device properties or drivers, you must run Device Manager on the computer where you wish to make changes.';
-  const ro = () => { if (handsOn('devmgmt')) return false; S.explain('dm.readonly', true); S.alert(DM, READONLY, null, '⚠️'); return true; };
+  const ro = () => { if (handsOn('devmgmt')) return false; S.explain('dm.readonly', true); S.alert(DM, READONLY, null, 'warn'); return true; };
   const big = d => dicon(dcat(d.cat)[3], '', 32);
 
   // Update driver: the two-choice wizard, then a short search, then the verdict.
@@ -884,7 +884,7 @@
     const go = () => {
       devSet(c, d.id, { off: !on });
       S.did(`${on ? 'Enabled' : 'Disabled'} ${d.name} on ${c.name}`, on
-        ? `<p>Windows loaded the device's driver again and started it. Programs can use it straight away — no restart needed.</p>${d.cat === 'cam' ? '<p>✅ The camera had been <b>disabled</b> on this PC. That is why Teams said "No camera found": to a program, a disabled device does not exist.</p>' : ''}`
+        ? `<p>Windows loaded the device's driver again and started it. Programs can use it straight away — no restart needed.</p>${d.cat === 'cam' ? '<p><gl-i class=ok></gl-i> The camera had been <b>disabled</b> on this PC. That is why Teams said "No camera found": to a program, a disabled device does not exist.</p>' : ''}`
         : `<p>Windows stopped the device and unloaded its driver. It stays in the list with a small down arrow, and it stays disabled across restarts until someone enables it again. Nothing is uninstalled.</p><p>Disabling then enabling a device is a quick way to "unplug and replug" something that cannot be unplugged, such as a built-in Wi-Fi adapter or webcam.</p>`);
       S.commit(); if (after) after();
     };
@@ -915,7 +915,7 @@
       const back = devAll(c).filter(d => dst(c, d.id).gone);
       back.forEach(d => devSet(c, d.id, { gone: false, fixed: dst(c, d.id).fixed || d.code === 43 }));
       if (!back.length) { S.render('devmgmt'); return S.toast('Scan finished. No new hardware was found.', '', DM); }
-      S.did(`Scanned for hardware changes on ${c.name}`, `<p>Windows asked every bus (USB, PCI, ACPI…) what is connected and found <b>${back.map(d => h(d.fixed && d.code === 43 ? d.fixed : d.name)).join(', ')}</b>, which had been uninstalled. It installed the driver again and started the device.</p>${back.some(d => d.code === 43) ? '<p>✅ The USB device that had stopped with <b>Code 43</b> was detected cleanly this time and is working.</p>' : ''}`);
+      S.did(`Scanned for hardware changes on ${c.name}`, `<p>Windows asked every bus (USB, PCI, ACPI…) what is connected and found <b>${back.map(d => h(d.fixed && d.code === 43 ? d.fixed : d.name)).join(', ')}</b>, which had been uninstalled. It installed the driver again and started the device.</p>${back.some(d => d.code === 43) ? '<p><gl-i class=ok></gl-i> The USB device that had stopped with <b>Code 43</b> was detected cleanly this time and is working.</p>' : ''}`);
       S.commit();
     }, 900);
   }
@@ -1053,7 +1053,7 @@
     else if (name === 'toggle') { if (d) devToggle(c, d); }
     else if (name === 'm-file') S.ctx(e, [{ label: 'Options…', disabled: true }, { sep: 1 }, { label: 'Exit', onClick: () => S.closeWin('devmgmt') }], el);
     else if (name === 'm-action') S.ctx(e, (d ? devMenu(c, d).concat([{ sep: 1 }]) : [{ label: 'Scan for hardware changes', x: 'dm.m.scan', onClick: () => devScan(c) }, { label: 'Add drivers', disabled: true }, { label: 'Add legacy hardware', disabled: true }, { sep: 1 }])
-      .concat([{ label: 'Connect to another computer…', x: 'dm.connect', onClick: () => connect('devmgmt', 'dm.connect', dmFail, k => S.svc.state(k, 'RemoteRegistry') !== 'Running' ? 'reg' : null, () => { S.explain('dm.readonly', true); S.alert(DM, READONLY, null, '⚠️'); }) }, { label: 'Help', onClick: () => S.explain('dm.window', true) }]), el);
+      .concat([{ label: 'Connect to another computer…', x: 'dm.connect', onClick: () => connect('devmgmt', 'dm.connect', dmFail, k => S.svc.state(k, 'RemoteRegistry') !== 'Running' ? 'reg' : null, () => { S.explain('dm.readonly', true); S.alert(DM, READONLY, null, 'warn'); }) }, { label: 'Help', onClick: () => S.explain('dm.window', true) }]), el);
     else if (name === 'm-view') S.ctx(e, [{ label: 'Devices by type', checked: true, x: 'dm.view.bytype' }, { label: 'Devices by connection', disabled: true }, { label: 'Devices by container', disabled: true }, { label: 'Resources by type', disabled: true }, { sep: 1 },
       { label: 'Show hidden devices', checked: dui.hidden, x: 'dm.view.hidden', onClick: () => { dui.hidden = !dui.hidden; draw(); S.explain('dm.view.hidden', true); } }, { sep: 1 }, { label: 'Customize…', disabled: true }], el);
     else if (name === 'm-help') S.ctx(e, [{ label: 'Help Topics', onClick: () => S.explain('dm.window', true) }, { sep: 1 }, { label: 'About Device Manager…', onClick: () => S.alert('About Device Manager', `<b>Device Manager</b><br>Simulated console · IT Support Simulator<br><br>Computer: ${h(c.name)}<br>${h(c.os)}`) }], el);

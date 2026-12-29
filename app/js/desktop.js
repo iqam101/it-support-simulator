@@ -73,11 +73,13 @@
     resmon: { name: 'Resource Monitor', icon: 'resmon', x: 'rail.resmon', keys: 'resmon cpu memory disk network handles processes', size: [1040, 640], group: 'Windows Server', desk: false },
     regedit: { name: 'Registry Editor', icon: 'regedit', x: 'rail.regedit', keys: 'regedit registry hklm hkcu keys values', size: [980, 600], group: 'Windows Server', desk: false },
     msconfig: { name: 'System Configuration', icon: 'msconfig', x: 'rail.msconfig', keys: 'msconfig boot safe mode startup services', size: [600, 440], group: 'Windows Server', desk: false },
-    msinfo: { name: 'System Information', icon: 'msinfo', x: 'rail.msinfo', keys: 'msinfo32 hardware system summary bios components', size: [960, 600], group: 'Windows Server', desk: false }
+    msinfo: { name: 'System Information', icon: 'msinfo', x: 'rail.msinfo', keys: 'msinfo32 hardware system summary bios components', size: [960, 600], group: 'Windows Server', desk: false },
+    // For your break: the mini game (craft.js)
+    craft: { name: 'CorporateCraft', icon: 'craft', x: 'rail.craft', keys: 'game mini game play blocks build office sandbox craft break fun', size: [1180, 720], group: 'Games' }
   };
   const ALL = Object.keys(S.APPS);
   const have = () => ALL.filter(v => S.views[v]);        // the programs that are actually installed
-  const GROUPS = ['Everyday', 'This PC', 'Cloud admin portals', 'Server consoles', 'Windows Server'];
+  const GROUPS = ['Everyday', 'This PC', 'Cloud admin portals', 'Server consoles', 'Windows Server', 'Games'];
   const ico = (v, size) => S.app(S.APPS[v].icon, size);
 
   // ---------------------------------------------------------------------------

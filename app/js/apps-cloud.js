@@ -468,7 +468,7 @@
     },
     upw() {
       const u = S.obj(E.uid), me = S.obj(S.ME);
-      if (u.roles.includes('Global Administrator') && !me.roles.includes('Global Administrator')) { S.explain('en.u.resetpw', true); return S.alert('Insufficient privileges', `You don't have permission to reset this user's password.<br><br><b>${h(u.display)}</b> is a Global Administrator. Your role (User Administrator) can reset passwords for ordinary users and a few lower admin roles only — otherwise any helpdesk account could take over the whole tenant.`, 'fluent', '⛔'); }
+      if (u.roles.includes('Global Administrator') && !me.roles.includes('Global Administrator')) { S.explain('en.u.resetpw', true); return S.alert('Insufficient privileges', `You don't have permission to reset this user's password.<br><br><b>${h(u.display)}</b> is a Global Administrator. Your role (User Administrator) can reset passwords for ordinary users and a few lower admin roles only — otherwise any helpdesk account could take over the whole tenant.`, 'fluent', 'error'); }
       S.modal({
         title: 'Reset password', theme: 'fluent', width: 460, body: `<div class="ffrm"><p><b>${h(u.display)}</b> will be assigned a temporary password that must be changed on the next sign-in.</p>${u.cloudOnly ? '' : `<div class="banner" data-x="en.connect.signin">${fi('info', 16)}<span>Password writeback is on, so the new password is written back to on-premises Active Directory as well.</span></div>`}</div>`,
         buttons: [{ label: 'Reset password', primary: true, x: 'en.u.resetpw', onClick: () => {
@@ -514,14 +514,14 @@
         buttons: [{ label: 'Add', primary: true, onClick: mm => {
           if (mm.$('#am').value === 'phone') {
             const p = mm.$('#ph').value.trim();
-            if (!/^\+\d[\d ]{7,}$/.test(p)) { S.alert('Invalid phone number', 'Enter the number in international format, starting with + and the country code. Example: +44 7700 900000', 'fluent', '⛔'); return false; }
+            if (!/^\+\d[\d ]{7,}$/.test(p)) { S.alert('Invalid phone number', 'Enter the number in international format, starting with + and the country code. Example: +44 7700 900000', 'fluent', 'error'); return false; }
             x.phones[u.id] = p;
             S.did(`Added a phone number method for ${u.display}`, '<p>The number was stored against the account as an authentication method. What it can be used for depends on the tenant\'s authentication methods policy (SMS and voice call are both off here).</p>');
             eBar('ok', `Phone number added for <b>${h(u.display)}</b>.`); S.commit(); return;
           }
-          if (!x.methods.tap) { S.alert('Temporary Access Pass is not enabled', 'Temporary Access Pass authentication method is not enabled in the authentication methods policy.<br><br>Turn it on under <b>Protection › Authentication methods</b> first.', 'fluent', '⛔'); return false; }
+          if (!x.methods.tap) { S.alert('Temporary Access Pass is not enabled', 'Temporary Access Pass authentication method is not enabled in the authentication methods policy.<br><br>Turn it on under <b>Protection › Authentication methods</b> first.', 'fluent', 'error'); return false; }
           const old = x.tap[u.id];
-          if (old && now() < old.start + old.mins * MIN) { S.alert('A pass already exists', 'This user already has an active Temporary Access Pass. A user can only have one at a time — delete the existing pass first.', 'fluent', '⛔'); return false; }
+          if (old && now() < old.start + old.mins * MIN) { S.alert('A pass already exists', 'This user already has an active Temporary Access Pass. A user can only have one at a time — delete the existing pass first.', 'fluent', 'error'); return false; }
           const mins = +mm.$('#tl').value, once = !!mm.$('#to').value, code = tapCode();
           x.tap[u.id] = { start: now(), mins, once };
           S.did(`Issued a Temporary Access Pass to ${u.display}`, `<p>Entra created a passcode that is valid for ${mins >= 60 ? mins / 60 + ' hour' + (mins > 60 ? 's' : '') : mins + ' minutes'}${once ? ' and works once' : ''}. Signing in with it counts as <b>strong authentication</b>, so ${h(u.first)} gets past the MFA requirement and can register Microsoft Authenticator on the new phone at <code>aka.ms/mysecurityinfo</code>.</p><p>That power is why it is dangerous: anyone holding the pass <i>is</i> the user. Verify who you are talking to before you issue one, and never send it to the user's own mailbox.</p>`);
@@ -789,7 +789,7 @@
     addshared() { S.explain('ex.mbx.addshared', true); S.alert('Add a shared mailbox', 'Shared mailboxes are created in the <b>Microsoft 365 admin center</b> (Teams &amp; groups › Shared mailboxes › Add a shared mailbox). Once it exists you manage who can open it here, on its Delegation tab.', 'fluent'); },
     rule(d) {
       const r = S.ext('exchange').rules.find(q => q.id === d.id);
-      const go = () => { r.on = !r.on; S.did(`Mail flow rule "${r.name}" ${r.on ? 'enabled' : 'disabled'}`, `<p>Transport rules are evaluated for every message in priority order. The change applies to new mail within a few minutes; messages already delivered are not touched.</p>${r.id === 'r-fwd' && !r.on ? '<p>⚠️ Automatic forwarding to outside addresses is how a compromised mailbox is quietly copied to an attacker. This rule was the safety net.</p>' : ''}`); xBar(r.on ? 'ok' : 'warn', `Rule <b>${h(r.name)}</b> is now ${r.on ? 'enabled' : 'disabled'}.`); S.commit(); };
+      const go = () => { r.on = !r.on; S.did(`Mail flow rule "${r.name}" ${r.on ? 'enabled' : 'disabled'}`, `<p>Transport rules are evaluated for every message in priority order. The change applies to new mail within a few minutes; messages already delivered are not touched.</p>${r.id === 'r-fwd' && !r.on ? '<p><gl-i class=warn></gl-i> Automatic forwarding to outside addresses is how a compromised mailbox is quietly copied to an attacker. This rule was the safety net.</p>' : ''}`); xBar(r.on ? 'ok' : 'warn', `Rule <b>${h(r.name)}</b> is now ${r.on ? 'enabled' : 'disabled'}.`); S.commit(); };
       if (r.on) S.confirm('Disable rule', `Do you want to disable the rule "<b>${h(r.name)}</b>"? It will stop acting on new mail.`, go, 'fluent'); else go();
     },
     dadd(d) {
@@ -833,7 +833,7 @@
     },
     convert() {
       const b = xb(), u = b.u, m = mx(u.id);
-      if (m.shared && !S.hasMailbox(u)) { S.explain('ex.mbx.convert', true); return S.alert('A licence is needed first', 'A regular (user) mailbox must have an Exchange Online licence. Assign one to this user in the Microsoft 365 admin center, then convert the mailbox back.', 'fluent', '⛔'); }
+      if (m.shared && !S.hasMailbox(u)) { S.explain('ex.mbx.convert', true); return S.alert('A licence is needed first', 'A regular (user) mailbox must have an Exchange Online licence. Assign one to this user in the Microsoft 365 admin center, then convert the mailbox back.', 'fluent', 'error'); }
       S.confirm(m.shared ? 'Convert to regular mailbox' : 'Convert to shared mailbox', m.shared ? `Convert <b>${h(b.email)}</b> back to a regular user mailbox?` : `Convert <b>${h(b.email)}</b> to a shared mailbox?<br><br>All email, calendar and contacts are kept. Afterwards you can remove the user's licence and give colleagues access on the Delegation tab.`, () => {
         m.shared = !m.shared;
         S.did(`Converted ${u.display}'s mailbox to a ${m.shared ? 'shared' : 'regular'} mailbox`, m.shared ? `<p>The mailbox type changed from <code>UserMailbox</code> to <code>SharedMailbox</code>. Nothing in it was touched.</p><p>This is the standard last step for a <b>leaver</b>: a shared mailbox under 50 GB needs no licence, so the licence can go back in the pool while the manager keeps access to old email. Order matters — convert <i>first</i>, then remove the licence. Remove the licence first and the mailbox is deleted after 30 days.</p>` : '<p>The mailbox is a user mailbox again and needs its licence to keep working.</p>');
@@ -862,7 +862,7 @@
         buttons: [{ label: 'Release message', primary: true, onClick: mm => {
           const fp = mm.$('#rf').checked, good = q.id === 'q1';
           q.status = 'Released'; q.at = now();
-          S.did(`Released "${m.subj}" from quarantine`, `<p>The message left quarantine and was delivered to ${h(m.to)}. The message trace for it now ends in <b>Delivered</b>.</p>` + (good ? '<p>✅ Good call. The evidence said genuine: SPF, DKIM and DMARC all passed, it came from a customer domain your company already writes to, and it was a reply inside an existing conversation.</p>' : `<p>⚠️ Look again at the evidence: <b>${h(q.tech)}</b>, SPF ${q.spf}, DMARC ${q.dmarc}. This one was not a mistake by the filter. In real life you would now be pulling it back out of the inbox and warning the user.</p>`) + (fp ? '<p>You also reported it to Microsoft as a false positive, which trains the filter and adds a temporary allow entry.</p>' : ''));
+          S.did(`Released "${m.subj}" from quarantine`, `<p>The message left quarantine and was delivered to ${h(m.to)}. The message trace for it now ends in <b>Delivered</b>.</p>` + (good ? '<p><gl-i class=ok></gl-i> Good call. The evidence said genuine: SPF, DKIM and DMARC all passed, it came from a customer domain your company already writes to, and it was a reply inside an existing conversation.</p>' : `<p><gl-i class=warn></gl-i> Look again at the evidence: <b>${h(q.tech)}</b>, SPF ${q.spf}, DMARC ${q.dmarc}. This one was not a mistake by the filter. In real life you would now be pulling it back out of the inbox and warning the user.</p>`) + (fp ? '<p>You also reported it to Microsoft as a false positive, which trains the filter and adds a temporary allow entry.</p>' : ''));
           xBar(good ? 'ok' : 'warn', `Message released to <b>${h(m.to)}</b>.`); S.commit();
         } }, { label: 'Cancel' }]
       });
@@ -871,7 +871,7 @@
       const q = quarOf(X.fly.id), m = traceOf(q.trace);
       S.confirm('Delete from quarantine', `Delete "<b>${h(m.subj)}</b>" from quarantine?<br><br>The message is permanently deleted and cannot be released afterwards.`, () => {
         q.status = 'Deleted'; q.at = now(); X.fly = null;
-        S.did(`Deleted "${m.subj}" from quarantine`, `<p>The message is gone for good; the recipient never saw it.${q.id === 'q1' ? ' ⚠️ This one looked genuine (all authentication checks passed, a reply in an existing thread). The customer will have to send it again.' : ' For real phishing or malware this is the right ending.'}</p>`);
+        S.did(`Deleted "${m.subj}" from quarantine`, `<p>The message is gone for good; the recipient never saw it.${q.id === 'q1' ? ' <gl-i class=warn></gl-i> This one looked genuine (all authentication checks passed, a reply in an existing thread). The customer will have to send it again.' : ' For real phishing or malware this is the right ending.'}</p>`);
         xBar('ok', 'The message was deleted from quarantine.'); S.commit();
       }, 'fluent');
     },
@@ -880,7 +880,7 @@
       if (ex.blocked.includes(m.from)) { xBar('info', `<b>${h(m.from)}</b> is already on the block list.`); return S.render('exchange'); }
       S.confirm('Block sender', `Add <b>${h(m.from)}</b> to the Tenant Allow/Block List?<br><br>Future mail from this address to anyone in the organization is quarantined as high confidence spam.`, () => {
         ex.blocked.push(m.from);
-        S.did(`Blocked sender ${m.from}`, `<p>The address was added to the <b>Tenant Allow/Block List</b>, which applies to every mailbox. Entries expire after 30 days unless you choose otherwise.</p>${q.id === 'q1' ? '<p>⚠️ This sender is a real customer. Their next order confirmation will be quarantined too.</p>' : '<p>Attackers change sending addresses constantly, so a block is tidy-up, not protection. The filters and user awareness do the real work.</p>'}`);
+        S.did(`Blocked sender ${m.from}`, `<p>The address was added to the <b>Tenant Allow/Block List</b>, which applies to every mailbox. Entries expire after 30 days unless you choose otherwise.</p>${q.id === 'q1' ? '<p><gl-i class=warn></gl-i> This sender is a real customer. Their next order confirmation will be quarantined too.</p>' : '<p>Attackers change sending addresses constantly, so a block is tidy-up, not protection. The filters and user awareness do the real work.</p>'}`);
         xBar('ok', `<b>${h(m.from)}</b> was added to the block list.`); S.commit();
       }, 'fluent');
     }
@@ -1111,7 +1111,7 @@
       if (d.pc) S.ext('intune').snap[d.id] = { at: now(), why: pcWhy(d.pc), osv: S.osBuild(d.pc) }; else d.mob.at = now();
       const after = iState(iDev(d.id));
       iLog(d, 'Sync', 'Complete');
-      S.did(`Synced ${d.name} with Intune`, `<p>The device checked in: it downloaded any new policies and apps, and reported its current state — OS version, encryption, compliance.</p>${before !== after ? `<p>✅ Its compliance changed from <b>${before}</b> to <b>${after}</b>.</p>` : after === 'Not compliant' ? `<p>It is still <b>not compliant</b> (${iWhy(iDev(d.id)).map(k => WHY[k][0]).join(', ')}). Sync only reports; the cause has to be fixed on the device first.</p>` : '<p>Nothing changed: it was compliant and still is.</p>'}<p>Devices do this by themselves about every 8 hours. Sync just does it now — the Intune equivalent of <code>gpupdate</code>.</p>`);
+      S.did(`Synced ${d.name} with Intune`, `<p>The device checked in: it downloaded any new policies and apps, and reported its current state — OS version, encryption, compliance.</p>${before !== after ? `<p><gl-i class=ok></gl-i> Its compliance changed from <b>${before}</b> to <b>${after}</b>.</p>` : after === 'Not compliant' ? `<p>It is still <b>not compliant</b> (${iWhy(iDev(d.id)).map(k => WHY[k][0]).join(', ')}). Sync only reports; the cause has to be fixed on the device first.</p>` : '<p>Nothing changed: it was compliant and still is.</p>'}<p>Devices do this by themselves about every 8 hours. Sync just does it now — the Intune equivalent of <code>gpupdate</code>.</p>`);
       iBar(after === 'Compliant' ? 'ok' : 'warn', `<b>${h(d.name)}</b> checked in. Compliance: <b>${after}</b>.`); S.commit();
     },
     restart(d) {
@@ -1190,7 +1190,7 @@
       const ok = iOnline(d);
       iLog(d, 'Locate device', ok ? 'Complete' : 'Pending');
       S.did(`Asked ${d.name} for its location`, '<p>The device reports where it is, and the user is told that IT looked. Only for company-owned devices, and location services must be on.</p><p>Use it for a device reported lost — not to check where a colleague is.</p>');
-      S.alert('Locate device', ok ? `<b>${h(d.name)}</b> last reported its location <b>just now</b>:<br><br>📍 ${h(S.COMPANY)}, London HQ — accurate to about 60 m.<br><br><span class="muted">The location is kept for 24 hours and the lookup is written to the audit log.</span>` : `<b>${h(d.name)}</b> is not online. The location is reported when it next checks in.`, 'fluent');
+      S.alert('Locate device', ok ? `<b>${h(d.name)}</b> last reported its location <b>just now</b>:<br><br><gl-i class=place></gl-i> ${h(S.COMPANY)}, London HQ — accurate to about 60 m.<br><br><span class="muted">The location is kept for 24 hours and the lookup is written to the audit log.</span>` : `<b>${h(d.name)}</b> is not online. The location is reported when it next checks in.`, 'fluent');
       S.commit();
     },
     diag(d) {

@@ -31,10 +31,11 @@
 
   function took(r) { if (r && r.ok && 'hasKey' in r) st = r; drawBtn(); return r; }
   async function refresh() { if (!B()) return; try { took(await B().status()); } catch (e) { /* keep the old state */ } S.render('training'); S.render('tickets'); }
-  function drawBtn() { const b = $('#btn-ai'); if (b) { b.classList.toggle('on', ready()); b.textContent = ready() ? '✨ AI coach: on' : '✨ AI coach'; } }
+  function drawBtn() { const b = $('#btn-ai'); if (b) { b.classList.toggle('on', ready()); b.innerHTML = S.gl('spark') + '<span>AI coach</span>' + (ready() ? '<em>On</em>' : ''); } }
   async function ask(messages, max) {
     if (!B()) return { ok: false, error: 'AI features need the desktop program.' };
-    try { return await B().chat({ messages, max }) || { ok: false, error: 'No answer.' }; } catch (e) { return { ok: false, error: 'The AI request failed.' }; }
+    // Models like to decorate their answers with emoji; the simulator shows plain text only.
+    try { const r = await B().chat({ messages, max }) || { ok: false, error: 'No answer.' }; if (r.ok && typeof r.text === 'string') r.text = S.plain(r.text); return r; } catch (e) { return { ok: false, error: 'The AI request failed.' }; }
   }
   S.ai = { ready, ask, status: () => st };
 
@@ -154,24 +155,24 @@
   S.aiShift = function () {
     if (!ready() || !prefs.auto) return;
     writeCase().then(r => {
-      if (r.ok && S.shiftAdd(r.id)) S.toast(`✨ <b>${h(r.id)}</b> — an AI-written case has joined your shift.`, '', 'Training');
-      else if (r.ok) S.toast(`✨ <b>${h(r.id)}</b> — new AI-written ticket in the Service Desk.`, '', 'Service Desk');
+      if (r.ok && S.shiftAdd(r.id)) S.toast(`<gl-i class=spark></gl-i> <b>${h(r.id)}</b> — an AI-written case has joined your shift.`, '', 'Training');
+      else if (r.ok) S.toast(`<gl-i class=spark></gl-i> <b>${h(r.id)}</b> — new AI-written ticket in the Service Desk.`, '', 'Service Desk');
     });
   };
 
   // The panel on the Training page
   S.aiPanel = function () {
-    if (!B()) return `<section class="ai-panel" data-x="ai.panel"><div><b>✨ AI-written cases and an AI coach</b><span>Available in the desktop program (version 1.2 or newer) with your own OpenRouter key.</span></div><button class="btn" data-ai="settings" data-x="ai.button">About the AI features</button></section>`;
-    if (!st.hasKey) return `<section class="ai-panel" data-x="ai.panel"><div><b>✨ AI-written cases and an AI coach</b><span>Add your OpenRouter API key and a model will write new cases for you and coach you through tickets.</span></div><button class="btn primary" data-ai="settings" data-x="ai.button">Set up AI</button></section>`;
-    return `<section class="ai-panel" data-x="ai.panel"><div><b>✨ AI is on</b><span>Model: ${h(shortModel(st.model))}${prefs.auto ? ' · one AI-written case joins every shift' : ''}</span></div><button class="btn primary" data-ai="case" data-x="ai.case" ${writing ? 'disabled' : ''}>${writing ? 'Writing a case…' : '✨ New AI-written case'}</button><button class="btn" data-ai="settings" data-x="ai.button">Settings</button></section>`;
+    if (!B()) return `<section class="ai-panel" data-x="ai.panel"><div><b><gl-i class=spark></gl-i> AI-written cases and an AI coach</b><span>Available in the desktop program (version 1.2 or newer) with your own OpenRouter key.</span></div><button class="btn" data-ai="settings" data-x="ai.button">About the AI features</button></section>`;
+    if (!st.hasKey) return `<section class="ai-panel" data-x="ai.panel"><div><b><gl-i class=spark></gl-i> AI-written cases and an AI coach</b><span>Add your OpenRouter API key and a model will write new cases for you and coach you through tickets.</span></div><button class="btn primary" data-ai="settings" data-x="ai.button">Set up AI</button></section>`;
+    return `<section class="ai-panel" data-x="ai.panel"><div><b><gl-i class=spark></gl-i> AI is on</b><span>Model: ${h(shortModel(st.model))}${prefs.auto ? ' · one AI-written case joins every shift' : ''}</span></div><button class="btn primary" data-ai="case" data-x="ai.case" ${writing ? 'disabled' : ''}>${writing ? 'Writing a case…' : '<gl-i class=spark></gl-i> New AI-written case'}</button><button class="btn" data-ai="settings" data-x="ai.button">Settings</button></section>`;
   };
-  S.aiCardBtn = t => B() ? `<button class="ai-btn" data-ai="hint" data-id="${h(t.id)}" data-x="ai.hint">✨ Ask the AI coach</button>` : '';
+  S.aiCardBtn = t => B() ? `<button class="ai-btn" data-ai="hint" data-id="${h(t.id)}" data-x="ai.hint"><gl-i class=spark></gl-i> Ask the AI coach</button>` : '';
   S.aiWire = function (root) {
     $$('[data-ai]', root).forEach(b => b.onclick = () => {
       const a = b.dataset.ai;
       if (a === 'settings') settings();
       else if (a === 'hint') coach(b.dataset.id);
-      else if (a === 'case') writeCase().then(r => { if (r.ok) { S.toast(`✨ <b>${h(r.id)}</b> — new AI-written ticket.`, '', 'Service Desk'); S.openTicket(r.id); } else S.alert('AI-written case', h(r.error), 'fluent', '⚠️'); });
+      else if (a === 'case') writeCase().then(r => { if (r.ok) { S.toast(`<gl-i class=spark></gl-i> <b>${h(r.id)}</b> — new AI-written ticket.`, '', 'Service Desk'); S.openTicket(r.id); } else S.alert('AI-written case', h(r.error), 'fluent', 'warn'); });
     });
   };
 
@@ -238,7 +239,7 @@
 
   // The button inside a ticket
   (S.tkExtras || (S.tkExtras = [])).push({
-    html: t => B() && S.ticketStatus(t) !== 'resolved' ? `<button class="ai-btn" data-ai="hint" data-id="${h(t.id)}" data-x="ai.hint">✨ Ask the AI coach</button>` : '',
+    html: t => B() && S.ticketStatus(t) !== 'resolved' ? `<button class="ai-btn" data-ai="hint" data-id="${h(t.id)}" data-x="ai.hint"><gl-i class=spark></gl-i> Ask the AI coach</button>` : '',
     wire: root => S.aiWire(root)
   });
 

@@ -290,7 +290,7 @@
     addback() { ui.add.step--; S.render(); },
     addgo(d) { ui.add.step = +d.id; S.render(); },
     addnext() {
-      const a = ui.add, stop = (t, msg) => { S.alert(t, msg, 'fluent', '⛔'); };
+      const a = ui.add, stop = (t, msg) => { S.alert(t, msg, 'fluent', 'error'); };
       if (a.step === 0) {
         a.display = a.display.trim() || (a.first + ' ' + a.last).trim(); a.user = a.user.trim().toLowerCase();
         if (!a.display || !a.user) return stop('Missing details', 'Enter at least a display name and a username.');
@@ -302,7 +302,7 @@
     },
     createuser() {
       const a = ui.add, upn = a.user + '@' + S.MAIL, licId = a.lic;
-      if (licId && S.licUsed(licId) >= lic(licId).total) { S.explain('m.lic.none', true); return S.alert('No licences available', `There are no ${h(lic(licId).name)} licences left.`, 'fluent', '⛔'); }
+      if (licId && S.licUsed(licId) >= lic(licId).total) { S.explain('m.lic.none', true); return S.alert('No licences available', `There are no ${h(lic(licId).name)} licences left.`, 'fluent', 'error'); }
       const u = {
         id: S.uid('c'), type: 'user', first: a.first.trim(), last: a.last.trim(), display: a.display, sam: a.user, parent: null, title: a.title.trim(), dept: a.dept.trim(), manager: null, office: 'Remote', phone: '', desc: '',
         enabled: true, locked: false, badPwd: 0, mustChange: a.must, cannotChange: false, pwdNeverExpires: false, pwdLastSet: null, lastLogon: null, created: new Date().toISOString(), expires: null, pwdResets: 0,
@@ -310,7 +310,7 @@
       };
       S.state.objects.push(u);
       a.done = { display: a.display, upn, pw: tempPw() };
-      S.did(`Created cloud-only user ${a.display}`, `<p>The account exists only in Microsoft Entra ID — there is no matching object in Active Directory, so this person cannot log on to a domain PC or reach file shares.</p>${licId ? `<p>A ${h(lic(licId).name)} licence was assigned.</p>` : '<p>⚠️ No licence was assigned, so the user can sign in but has no mailbox, Teams or Office apps.</p>'}<p>On first sign-in they will be asked to register MFA.</p>`);
+      S.did(`Created cloud-only user ${a.display}`, `<p>The account exists only in Microsoft Entra ID — there is no matching object in Active Directory, so this person cannot log on to a domain PC or reach file shares.</p>${licId ? `<p>A ${h(lic(licId).name)} licence was assigned.</p>` : '<p><gl-i class=warn></gl-i> No licence was assigned, so the user can sign in but has no mailbox, Teams or Office apps.</p>'}<p>On first sign-in they will be asked to register MFA.</p>`);
       S.commit();
     },
 
@@ -338,7 +338,7 @@
     block() {
       const u = cur();
       if (!u.cloudOnly) return syncedOnly('block or unblock sign-in');
-      if (u.id === 'c-bg') return S.alert('Emergency access account', 'This is the break-glass account. It must stay enabled so the company can still get in if everything else fails.', 'fluent', '⛔');
+      if (u.id === 'c-bg') return S.alert('Emergency access account', 'This is the break-glass account. It must stay enabled so the company can still get in if everything else fails.', 'fluent', 'error');
       u.enabled = !u.enabled;
       S.did(`${u.enabled ? 'Unblocked' : 'Blocked'} sign-in for ${u.display}`, u.enabled ? '<p>The account can sign in to Microsoft 365 again.</p>' : '<p>New sign-ins to every Microsoft 365 service are refused. Their mailbox, files and licence are untouched. Existing sessions are signed out within about 60 minutes — use <b>Sign out of all sessions</b> to speed that up.</p>');
       bar('ok', `<b>${h(u.display)}</b> is now ${u.enabled ? 'allowed to sign in' : 'blocked from signing in'}.`);
@@ -348,7 +348,7 @@
     deluser() {
       const u = cur();
       if (!u.cloudOnly) return syncedOnly('delete this user');
-      if (u.id === 'c-bg') return S.alert('Emergency access account', 'The break-glass account must never be deleted.', 'fluent', '⛔');
+      if (u.id === 'c-bg') return S.alert('Emergency access account', 'The break-glass account must never be deleted.', 'fluent', 'error');
       S.confirm('Delete this user?', `<b>${h(u.display)}</b> will lose access immediately. Their licence is freed up and their mailbox and OneDrive are kept for 30 days in case you need to restore the account.`, () => {
         const copy = Object.assign({}, u, { deletedAt: new Date().toISOString() });
         S.purge(u.id); S.state.deleted.push(copy); ui.fly = null;
@@ -365,7 +365,7 @@
       const short = u.licenses.filter(id => S.licUsed(id) >= lic(id).total);
       u.licenses = u.licenses.filter(id => !short.includes(id));
       S.state.objects.push(u);
-      S.did(`Restored ${u.display}`, `<p>The account is active again with its mailbox and files.</p>${short.length ? '<p>⚠️ Some licences could not be re-assigned because none were available.</p>' : ''}<p>Group memberships have to be checked manually after a restore.</p>`);
+      S.did(`Restored ${u.display}`, `<p>The account is active again with its mailbox and files.</p>${short.length ? '<p><gl-i class=warn></gl-i> Some licences could not be re-assigned because none were available.</p>' : ''}<p>Group memberships have to be checked manually after a restore.</p>`);
       bar(short.length ? 'warn' : 'ok', `<b>${h(u.display)}</b> was restored.${short.length ? ' Some licences could not be re-assigned.' : ''}`);
       S.commit();
     },
@@ -374,7 +374,7 @@
       const u = cur(), want = S.$$('.licck:checked').map(c => c.value);
       const add = want.filter(id => !u.licenses.includes(id)), rem = u.licenses.filter(id => !want.includes(id));
       const none = add.find(id => S.licUsed(id) >= lic(id).total);
-      if (none) { S.explain('m.lic.none', true); return S.alert('No licences available', `There are no <b>${h(lic(none).name)}</b> licences left.<br><br>Free one up (for example from a leaver) or ask the Billing administrator to buy more.`, 'fluent', '⛔'); }
+      if (none) { S.explain('m.lic.none', true); return S.alert('No licences available', `There are no <b>${h(lic(none).name)}</b> licences left.<br><br>Free one up (for example from a leaver) or ask the Billing administrator to buy more.`, 'fluent', 'error'); }
       if (!add.length && !rem.length) { bar('info', 'There were no licence changes to save.'); return S.render(); }
       u.licenses = want;
       S.did(`Changed licences for ${u.display}`, `<ul>${add.map(id => `<li><b>Assigned</b> ${h(lic(id).name)} — unlocks: ${h(lic(id).apps)}.</li>`).join('')}${rem.map(id => `<li><b>Removed</b> ${h(lic(id).name)}. ${lic(id).exchange ? 'The mailbox is disconnected and kept for 30 days before it is deleted.' : ''}</li>`).join('')}</ul><p>${add.some(id => lic(id).exchange) ? 'A new mailbox is created automatically within a few minutes. ' : ''}Apps pick up the change the next time the user signs in (Teams/Office can take up to an hour).</p>`);
@@ -425,7 +425,7 @@
             const a = m.$('#al').value.trim().toLowerCase();
             if (!/^[a-z0-9._-]+$/.test(a)) return false;
             const full = a + '@' + S.MAIL;
-            if (S.m365Users().some(x => S.upn(x) === full || x.aliases.includes(full))) { S.alert('Address in use', 'That email address is already used by another mailbox.', 'fluent', '⛔'); return false; }
+            if (S.m365Users().some(x => S.upn(x) === full || x.aliases.includes(full))) { S.alert('Address in use', 'That email address is already used by another mailbox.', 'fluent', 'error'); return false; }
             u.aliases.push(full);
             S.did(`Added email alias for ${u.display}`, `<p>Mail sent to <code>${h(full)}</code> now arrives in the same mailbox. Replies still go out from the primary address. Aliases are handy after a name change so mail to the old address keeps arriving.</p>`);
             bar('ok', `Alias <b>${h(full)}</b> was added.`);

@@ -17,19 +17,23 @@
 <link rel="stylesheet" href="css/apps-srvsys.css">
 <link rel="stylesheet" href="css/apps-srvad.css">
 <link rel="stylesheet" href="css/training.css">
+<link rel="stylesheet" href="css/craft.css">
 </head>
 <body>
 
 <!-- Top bar: who you are, the ticket you are working on, your rank and XP -->
 <header id="top">
-  <div class="brand" data-x="shell.brand"><span class="brand-ico">🛠</span> IT Support Simulator</div>
-  <div class="co" data-x="shell.company">Brightwave Logistics <span>· signed in as <b>Alex Morgan</b>, IT Support Specialist</span></div>
+  <div class="brand" data-x="shell.brand"><span class="brand-mark"><gl-i class=desktop></gl-i></span><span class="brand-name">IT Support <b>Simulator</b></span></div>
+  <div class="co" data-x="shell.company"><span class="co-av">AM</span><span class="co-t"><b>Alex Morgan</b><span>IT Support Specialist · Brightwave Logistics</span></span></div>
   <div id="active-ticket"></div>
+  <!-- Your level: the ring fills as you earn XP towards the next rank -->
   <div id="xp" data-x="shell.xp"></div>
-  <button id="btn-train" class="top-btn train" data-x="trn.start">🎯 Start training</button>
-  <button id="btn-ai" class="top-btn" data-x="ai.button">✨ AI coach</button>
-  <button id="btn-update" class="top-btn" data-x="shell.update">⬆ Update <span id="app-version"></span></button>
-  <button id="btn-reset" class="top-btn" data-x="shell.reset">↺ Reset simulation</button>
+  <button id="btn-train" class="top-btn train" data-x="trn.start"><gl-i class=target></gl-i><span>Start training</span></button>
+  <div class="top-tools">
+    <button id="btn-ai" class="top-btn" data-x="ai.button"><gl-i class=spark></gl-i><span>AI coach</span></button>
+    <button id="btn-update" class="top-btn" data-x="shell.update"><gl-i class=up></gl-i><span>Update</span><span id="app-version"></span></button>
+    <button id="btn-reset" class="top-btn" data-x="shell.reset" title="Reset simulation: put the company back to day one"><gl-i class=reset></gl-i><span>Reset</span></button>
+  </div>
 </header>
 
 <!-- The desktop of your work PC. Every tool opens here as a window (see js/desktop.js) -->
@@ -41,8 +45,8 @@
 <!-- Coach: explains whatever you point at or click, and what your last action really did -->
 <aside id="coach">
   <div class="coach-head">
-    <span>🎓 Coach</span>
-    <button id="coach-pin" data-x="coach.pin" title="Pin: stop the explanation changing when you move the mouse">📌 Pin</button>
+    <span><gl-i class=cap></gl-i> Coach</span>
+    <button id="coach-pin" data-x="coach.pin" title="Pin: stop the explanation changing when you move the mouse"><gl-i class=pin></gl-i> Pin</button>
   </div>
   <div id="coach-explain"></div>
   <div class="coach-sub">What just happened <span>(behind the scenes)</span></div>
@@ -55,6 +59,7 @@
 
 <script src="js/data.js"></script>
 <script src="js/icons.js"></script>
+<script src="js/glyphs.js"></script>
 <script src="js/explain.js"></script>
 <script src="js/explain-apps.js"></script>
 <script src="js/explain-admin.js"></script>
@@ -67,6 +72,7 @@
 <script src="js/explain-srvsys.js"></script>
 <script src="js/explain-srvad.js"></script>
 <script src="js/explain-training.js"></script>
+<script src="js/explain-craft.js"></script>
 <script src="js/app.js"></script>
 <script src="js/desktop.js"></script>
 <script src="js/apps-core.js"></script>
@@ -90,6 +96,7 @@
 <script src="js/terminal-server.js"></script>
 <script src="js/training.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/craft.js"></script>
 <script src="js/boot.js"></script>
 </body>
 </html>

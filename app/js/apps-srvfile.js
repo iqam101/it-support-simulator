@@ -23,7 +23,7 @@
   const g2 = n => n >= 1 || n === 0 ? n.toFixed(2) + ' GB' : Math.round(n * MB) + ' MB';      // sizes the way Disk Management writes them
   const mbOf = n => Math.round(n * MB);
   const bytes = n => Math.round(n * 1073741824).toLocaleString('en-US') + ' bytes';
-  const bad = (title, html) => { S.alert(title, html, null, '⛔'); return false; };
+  const bad = (title, html) => { S.alert(title, html, null, 'error'); return false; };
   const ok = (title, r) => r ? bad(title, h(r)) : true;            // r = what a Sim.srvAct.* call returned (nothing on success)
   const srvOf = c => S.isServer(c) ? S.srv(c.id) : null;
   const local = app => S.host(app).id === S.MYPC ? 'Local' : S.host(app).name;
@@ -142,7 +142,7 @@
           label: 'Next >', primary: true, onClick: () => {
             collect();
             const err = P[i].check && P[i].check(d, m);
-            if (err) { if (err !== true) S.alert(o.title, err, null, '⛔'); return false; }
+            if (err) { if (err !== true) S.alert(o.title, err, null, 'error'); return false; }
             let n = i + 1; while (n < P.length && skip(n)) n++;
             if (n < P.length) { i = n; draw(); return false; }
             return o.finish(d, m);
@@ -238,7 +238,7 @@
   }
   function dkMenu(app, c, id) {
     const st = stor(c), [k, v] = gk(id || ''), help = { label: 'Help', onClick: () => S.explain('dk.window', true) };
-    const ws = fn => st.real ? fn : () => S.alert(DKT, `<b>${h(c.name)}</b> is a staff PC with one built-in drive. Its partitions are laid out by the Windows installer and protected by BitLocker; the service desk does not change them.<br><br>Practise this on a server: sign in to <b>BW-FS01</b> with Remote Desktop.`, null, '⚠️');
+    const ws = fn => st.real ? fn : () => S.alert(DKT, `<b>${h(c.name)}</b> is a staff PC with one built-in drive. Its partitions are laid out by the Windows installer and protected by BitLocker; the service desk does not change them.<br><br>Practise this on a server: sign in to <b>BW-FS01</b> with Remote Desktop.`, null, 'warn');
     if (k === 'd') {
       const d = st.disks[+v];
       if (!d.online) return [{ label: 'Online', bold: true, x: 'dk.m.online', onClick: () => ok(DKT, S.srvAct.diskOnline(c, d.n, true)) }, { sep: 1 }, { label: 'Properties', x: 'dk.m.props', onClick: () => diskProps(app, c, d.n) }, help];
@@ -349,7 +349,7 @@
     if (sharesOn(c, l).length) return bad(DKT, `The volume ${l}: is in use: folders on it are shared on the network. Stop sharing them before you format it.`);
     const m = S.modal({
       title: T, width: 380, body: `<div class="frm" data-x="dk.fmt"><label>Volume label:<input type="text" id="fm-label" value="${h(v.label)}"></label><label>File system:<select id="fm-fs"><option ${v.fs === 'NTFS' ? 'selected' : ''}>NTFS</option><option ${v.fs === 'ReFS' ? 'selected' : ''}>ReFS</option></select></label><label>Allocation unit size:<select><option>Default</option></select></label><label class="ck"><input type="checkbox" checked><span>Perform a quick format</span></label><label class="ck"><input type="checkbox" disabled><span>Enable file and folder compression</span></label></div>`,
-      buttons: [{ label: 'OK', primary: true, onClick: () => { const label = m.$('#fm-label').value.trim().slice(0, 32), fs = m.$('#fm-fs').value; S.confirm(T, 'Formatting this volume will erase all data on it. Back up any data you want to keep before formatting. Do you want to continue?', () => { v.label = label; v.fs = fs; v.used = r1(v.size * 0.001 + 0.05); delete v.shadow; delete v.cleaned; S.did(`Formatted ${l}: on ${c.name} (${fs})`, '<p>⚠️ Formatting writes a new, empty file system. Everything that was on the volume is gone — a <b>quick</b> format only clears the index, a full one also checks the disk for bad sectors.</p><p>On a real server you format a volume once, when it is new.</p>'); S.commit(); }); } }, { label: 'Cancel' }]
+      buttons: [{ label: 'OK', primary: true, onClick: () => { const label = m.$('#fm-label').value.trim().slice(0, 32), fs = m.$('#fm-fs').value; S.confirm(T, 'Formatting this volume will erase all data on it. Back up any data you want to keep before formatting. Do you want to continue?', () => { v.label = label; v.fs = fs; v.used = r1(v.size * 0.001 + 0.05); delete v.shadow; delete v.cleaned; S.did(`Formatted ${l}: on ${c.name} (${fs})`, '<p><gl-i class=warn></gl-i> Formatting writes a new, empty file system. Everything that was on the volume is gone — a <b>quick</b> format only clears the index, a full one also checks the disk for bad sectors.</p><p>On a real server you format a volume once, when it is new.</p>'); S.commit(); }); } }, { label: 'Cancel' }]
     });
   }
   function diskProps(app, c, n) {
@@ -557,7 +557,7 @@
 
   function newShare(c) {
     const s = srvOf(c), T = 'Create A Shared Folder Wizard', EV = S.SRV.EVERYONE, AD = S.SRV.ADMINS;
-    if (!s) return S.alert(SFT, `Publishing folders from a staff PC is against Brightwave policy: files that matter live on the file server, where they are backed up.<br><br>Create shares on <b>BW-FS01</b> — connect this console to it, or sign in with Remote Desktop.`, null, '⚠️');
+    if (!s) return S.alert(SFT, `Publishing folders from a staff PC is against Brightwave policy: files that matter live on the file server, where they are backed up.<br><br>Create shares on <b>BW-FS01</b> — connect this console to it, or sign in with Remote Desktop.`, null, 'warn');
     if (!serverUp(c)) return bad(SFT, 'The Server service is not started.');
     const dvol = s.vols.D ? 'D' : 'C';
     wizard({
@@ -604,7 +604,7 @@
   }
   function stopShare(c, name) {
     const x = allShares(c).find(v => v.name === name); if (!x) return;
-    if (x.admin) return S.alert(SFT, `This share was created for administrative purposes only. The share will reappear when the Server service is stopped and restarted or the computer is rebooted.<br><br><b>${h(name)}</b> was left as it is.`, null, '⚠️');
+    if (x.admin) return S.alert(SFT, `This share was created for administrative purposes only. The share will reappear when the Server service is stopped and restarted or the computer is rebooted.<br><br><b>${h(name)}</b> was left as it is.`, null, 'warn');
     const n = openFiles(c).filter(f => f.share === name).length;
     S.confirm(SFT, `Are you sure you wish to stop sharing <b>${h(name)}</b>?${n ? `<br><br>There ${n === 1 ? 'is 1 file' : 'are ' + n + ' files'} open by users connected to ${h(name)}. If you stop sharing ${h(name)}, the files will close, which may cause these users to lose data.` : ''}`, () => { if (ok(SFT, S.srvAct.shareDel(c, name))) cmUI.pick = null; });
   }
@@ -1165,7 +1165,7 @@
     title: 'Select the Backup Destination', sub: 'Choose where this backup is written.', x,
     body: d => {
       const s = srvOf(c);
-      if (d.dt === 'net') return `${text('unc', d.unc, 'Location:', x, 'placeholder="\\\\BW-FS01\\Backup$\\' + c.name + '"')}<p class="note">Example: \\\\MyFileServer\\SharedFolderName</p><fieldset><legend>Access control</legend><label class="ck"><input type="radio" disabled><span>Do not inherit</span></label><label class="ck"><input type="radio" checked disabled><span>Inherit — the backup is accessible to everybody who has access to the specified remote shared folder</span></label></fieldset><p class="note">⚠ A backup on a shared folder is not protected by Windows Server Backup: anybody who can read the share can read the backup.</p>`;
+      if (d.dt === 'net') return `${text('unc', d.unc, 'Location:', x, 'placeholder="\\\\BW-FS01\\Backup$\\' + c.name + '"')}<p class="note">Example: \\\\MyFileServer\\SharedFolderName</p><fieldset><legend>Access control</legend><label class="ck"><input type="radio" disabled><span>Do not inherit</span></label><label class="ck"><input type="radio" checked disabled><span>Inherit — the backup is accessible to everybody who has access to the specified remote shared folder</span></label></fieldset><p class="note"><gl-i class=warn></gl-i> A backup on a shared folder is not protected by Windows Server Backup: anybody who can read the share can read the backup.</p>`;
       return `<label data-x="${x}">Backup destination:<select data-f="vol">${Object.keys(s.vols).sort().map(l => `<option value="${l}:" ${d.vol === l + ':' ? 'selected' : ''}>${h(volName(stor(c), l))} — ${g2(S.SRV.free(s.vols[l]))} free of ${g2(s.vols[l].size)}</option>`).join('')}</select></label>`;
     },
     check: d => { d.target = d.dt === 'net' ? String(d.unc || '').trim().replace(/\\+$/, '') : d.vol; return wbCheckTarget(c, d.target, wbItems(c, d.cfg, d.items).filter(i => d.cfg !== 'full' || i !== d.target)); }
@@ -1182,9 +1182,9 @@
         { title: 'Specify Backup Time', sub: 'How often and when do you want to run backups?', x: 'wsb.s.time', skip: d => d.mode === 'stop', body: d => `${radio('freq', 'once', 'once', '<b>Once a day</b>', 'wsb.s.time')}<div class="sf-ind">${select('time', d.time, Array.from({ length: 48 }, (z, i) => String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00')), 'Select time of day:', 'wsb.s.time')}</div>${radio('freq', 'more', 'once', '<b>More than once a day</b>', 'wsb.s.time', 'disabled')}<p class="note">Schedule it outside working hours: while a backup runs, the disks are busy and file shares feel slow.</p>` },
         Object.assign(wbDestType(c, 'wsb.s.desttype'), { skip: d => d.mode === 'stop' }),
         Object.assign(wbDest(c, 'wsb.s.dest'), { skip: d => d.mode === 'stop' }),
-        { title: 'Confirmation', sub: 'You are about to create the following backup schedule.', x: 'wsb.s.confirm', body: d => d.mode === 'stop' ? `<p>You have chosen to <b>stop</b> the scheduled backup of ${h(c.name)}.</p><p class="note">⚠ No backup will run until a new schedule is created. The existing backups are not deleted.</p>` : `<div class="sf-box sf-sum">Backup times: ${h(d.time)}<br>Files excluded: None<br>Advanced option: VSS Copy Backup<br>Backup destinations: ${h(wbTarget(c, d.target))}<br><br>Backup items:<br>${wbItems(c, d.cfg, d.items).filter(i => i !== d.target).map(i => '&nbsp;&nbsp;' + h(/:$/.test(i) ? volName(stor(c), i[0]) : i)).join('<br>')}</div>` }],
+        { title: 'Confirmation', sub: 'You are about to create the following backup schedule.', x: 'wsb.s.confirm', body: d => d.mode === 'stop' ? `<p>You have chosen to <b>stop</b> the scheduled backup of ${h(c.name)}.</p><p class="note"><gl-i class=warn></gl-i> No backup will run until a new schedule is created. The existing backups are not deleted.</p>` : `<div class="sf-box sf-sum">Backup times: ${h(d.time)}<br>Files excluded: None<br>Advanced option: VSS Copy Backup<br>Backup destinations: ${h(wbTarget(c, d.target))}<br><br>Backup items:<br>${wbItems(c, d.cfg, d.items).filter(i => i !== d.target).map(i => '&nbsp;&nbsp;' + h(/:$/.test(i) ? volName(stor(c), i[0]) : i)).join('<br>')}</div>` }],
       finish: d => {
-        if (d.mode === 'stop') { b.sched.on = false; S.did(`Stopped the scheduled backup of ${c.name}`, '<p>⚠️ The server is no longer backed up automatically. Do this only when another backup product has taken over — and say so in the ticket, because "no backup configured" is exactly what an auditor looks for.</p>'); S.commit(); return; }
+        if (d.mode === 'stop') { b.sched.on = false; S.did(`Stopped the scheduled backup of ${c.name}`, '<p><gl-i class=warn></gl-i> The server is no longer backed up automatically. Do this only when another backup product has taken over — and say so in the ticket, because "no backup configured" is exactly what an auditor looks for.</p>'); S.commit(); return; }
         b.sched = { on: true, time: d.time, target: d.target, items: wbItems(c, d.cfg, d.items).filter(i => i !== d.target) };
         S.did(`Scheduled a daily backup of ${c.name} at ${d.time}`, `<p>Windows Server Backup now runs every day at <b>${h(d.time)}</b> and writes to <b>${h(wbTarget(c, d.target))}</b>. After the first full backup the next ones only copy the blocks that changed.</p><p>${isUnc(d.target) ? 'A <b>shared network folder</b> keeps only the <b>latest</b> backup: each run overwrites the one before. Fine for a domain controller, poor for a file server where people ask for "the version from last Tuesday".' : 'A backup on a volume of the <b>same server</b> survives a deleted file, but not a fire, a theft or ransomware. Brightwave copies it off-site as well.'}</p>`);
         S.commit();
@@ -1230,7 +1230,7 @@
   }
   function wbRecover(c) {
     const b = wbak(c), s = srvOf(c), T = 'Recovery Wizard', good = b.runs.filter(r => r.ok);
-    if (!good.length) return S.alert(WBT, `There are no backups of <b>${h(c.name)}</b> to recover from.<br><br>Create a backup first (Backup Once… or Backup Schedule…).`, null, '⚠️');
+    if (!good.length) return S.alert(WBT, `There are no backups of <b>${h(c.name)}</b> to recover from.<br><br>Create a backup first (Backup Once… or Backup Schedule…).`, null, 'warn');
     const dvol = s.vols.D ? 'D' : 'C';
     wizard({
       title: T, width: 600, last: 'Recover', d: { where: 'this', run: '0', type: 'files', path: '', vols: [], to: 'orig', alt: '', exist: 'copy', acl: true },
@@ -1240,7 +1240,7 @@
         { title: 'Select Recovery Type', sub: 'What do you want to recover?', x: 'wsb.r.type', body: d => `${radio('type', 'files', d.type, '<b>Files and folders</b><br><span class="muted">You can browse volumes included in this backup and select files and folders.</span>', 'wsb.r.type')}${radio('type', 'hv', d.type, '<b>Hyper-V</b>', '', 'disabled')}${radio('type', 'vols', d.type, '<b>Volumes</b><br><span class="muted">You can restore an entire volume, such as all data stored on D:.</span>', 'wsb.r.type')}${radio('type', 'apps', d.type, '<b>Applications</b>', '', 'disabled')}${radio('type', 'state', d.type, '<b>System state</b><br><span class="muted">You can restore just the system state.</span>', 'wsb.r.type')}` },
         {
           title: 'Select Items to Recover', sub: 'Choose what to bring back from the backup.', x: 'wsb.r.items',
-          body: d => d.type === 'files' ? `${text('path', d.path, 'File or folder to recover (full path):', 'wsb.r.items', `placeholder="${dvol}:\\Shares\\Finance\\Budget 2026.xlsx"`)}<p class="note">In the real wizard you browse the backup like a folder tree. Recover the <b>smallest</b> thing that solves the ticket: one file, not the whole share.</p>` : d.type === 'vols' ? `<p>Select the volumes to recover:</p><div class="sf-box sf-checks">${Object.keys(s.vols).sort().map(l => `<label class="ck"><input type="checkbox" data-rv="${l}" ${d.vols.includes(l) ? 'checked' : ''}><span>${h(volName(stor(c), l))} → destination: ${h(volName(stor(c), l))}</span></label>`).join('')}</div><p class="note">⚠ Recovering a volume replaces everything on the destination volume with the content of the backup.</p>` : `<p>The system state of <b>${h(c.name)}</b> will be recovered: the registry, boot files, COM+ database${c.parent === 'dc' ? ', the <b>Active Directory database (NTDS)</b> and <b>SYSVOL</b>' : ''}.</p>${radio('ss', 'orig', 'orig', 'Original location')}${radio('ss', 'alt', 'orig', 'Alternate location', '', 'disabled')}`,
+          body: d => d.type === 'files' ? `${text('path', d.path, 'File or folder to recover (full path):', 'wsb.r.items', `placeholder="${dvol}:\\Shares\\Finance\\Budget 2026.xlsx"`)}<p class="note">In the real wizard you browse the backup like a folder tree. Recover the <b>smallest</b> thing that solves the ticket: one file, not the whole share.</p>` : d.type === 'vols' ? `<p>Select the volumes to recover:</p><div class="sf-box sf-checks">${Object.keys(s.vols).sort().map(l => `<label class="ck"><input type="checkbox" data-rv="${l}" ${d.vols.includes(l) ? 'checked' : ''}><span>${h(volName(stor(c), l))} → destination: ${h(volName(stor(c), l))}</span></label>`).join('')}</div><p class="note"><gl-i class=warn></gl-i> Recovering a volume replaces everything on the destination volume with the content of the backup.</p>` : `<p>The system state of <b>${h(c.name)}</b> will be recovered: the registry, boot files, COM+ database${c.parent === 'dc' ? ', the <b>Active Directory database (NTDS)</b> and <b>SYSVOL</b>' : ''}.</p>${radio('ss', 'orig', 'orig', 'Original location')}${radio('ss', 'alt', 'orig', 'Alternate location', '', 'disabled')}`,
           wire: (m, d) => m.$$('[data-rv]').forEach(x => x.onchange = () => { d.vols = m.$$('[data-rv]').filter(z => z.checked).map(z => z.dataset.rv); }),
           check: d => {
             if (d.type === 'files') { const p = String(d.path || '').trim(); if (!/^[A-Za-z]:\\.+/.test(p)) return 'Type the full path of the file or folder to recover, for example <b>' + dvol + ':\\Shares\\Finance\\Budget 2026.xlsx</b>.'; if (!s.vols[p[0].toUpperCase()]) return `The backup does not contain a volume ${h(p[0].toUpperCase())}:.`; d.path = p; return ''; }
@@ -1252,7 +1252,7 @@
         { title: 'Confirmation', sub: 'Review the items, then click Recover.', x: 'wsb.r.confirm', body: d => `<div class="sf-box sf-sum">Backup: ${S.fmtDate(good[+d.run].at)}<br>Recovery items: ${d.type === 'files' ? h(d.path) : d.type === 'vols' ? d.vols.map(l => h(volName(stor(c), l))).join(', ') : 'System state'}<br>${d.type === 'files' ? `Recovery destination: ${d.to === 'orig' ? 'Original location' : h(d.alt)}<br>If items exist: ${{ copy: 'Create copies', over: 'Overwrite', skip: 'Do not recover' }[d.exist]}<br>Security settings: ${d.acl ? 'Restore' : 'Do not restore'}` : ''}</div>` }],
       finish: d => {
         const what = d.type === 'files' ? d.path : d.type === 'vols' ? d.vols.map(l => l + ':').join(', ') : 'the system state', when = S.fmtDate(good[+d.run].at);
-        S.did(`Recovered ${what} on ${c.name} from the backup of ${when}`, `<p>${d.type === 'files' ? (d.to === 'alt' ? 'The item was restored to <b>' + h(d.alt) + '</b>, next to the live data. The safest way: the user compares both and keeps what they need.' : d.exist === 'over' ? '⚠️ The live version was <b>overwritten</b> with the one from the backup. Everything changed since that backup is gone — always confirm that with the user first.' : 'The item is back in its original folder. Where a file already existed, Windows kept both (the recovered one carries the backup date in its name).') : d.type === 'vols' ? '⚠️ The whole volume was replaced by its state at the time of the backup. Every change made since is lost.' : 'The registry and system files were rolled back to the backup. The server must restart to finish.'}</p><p>Before a restore from backup, check <b>Previous Versions</b> (shadow copies) on the share: it is quicker and the user can often do it alone.</p>`);
+        S.did(`Recovered ${what} on ${c.name} from the backup of ${when}`, `<p>${d.type === 'files' ? (d.to === 'alt' ? 'The item was restored to <b>' + h(d.alt) + '</b>, next to the live data. The safest way: the user compares both and keeps what they need.' : d.exist === 'over' ? '<gl-i class=warn></gl-i> The live version was <b>overwritten</b> with the one from the backup. Everything changed since that backup is gone — always confirm that with the user first.' : 'The item is back in its original folder. Where a file already existed, Windows kept both (the recovered one carries the backup date in its name).') : d.type === 'vols' ? '<gl-i class=warn></gl-i> The whole volume was replaced by its state at the time of the backup. Every change made since is lost.' : 'The registry and system files were rolled back to the backup. The server must restart to finish.'}</p><p>Before a restore from backup, check <b>Previous Versions</b> (shadow copies) on the share: it is quicker and the user can often do it alone.</p>`);
         S.toast(`Recovery of ${h(what)} completed successfully.`, 'ok', WBT); S.render(WB);
       }
     });
@@ -1280,7 +1280,7 @@
     const b = wbak(c), good = b.runs.filter(r => r.ok), T = 'Delete Old Backups';
     const m = S.modal({
       title: T, width: 460,
-      body: `<div class="frm" data-x="wsb.a.prune"><p>Old backups are deleted to free space on the backup storage location. The newest versions are kept.</p>${kvs([['Backup location:', h(wbTarget(c, b.sched.target))], ['Versions available:', String(good.length)], ['Oldest version:', good.length ? S.fmtDate(good[good.length - 1].at) : '—']])}<label>Number of newest versions to keep:<input type="text" class="sf-num" id="wp-keep" value="${Math.max(1, Math.min(3, good.length))}"></label><p class="note">⚠ A deleted backup version cannot be brought back. Check the retention policy before you delete anything.</p></div>`,
+      body: `<div class="frm" data-x="wsb.a.prune"><p>Old backups are deleted to free space on the backup storage location. The newest versions are kept.</p>${kvs([['Backup location:', h(wbTarget(c, b.sched.target))], ['Versions available:', String(good.length)], ['Oldest version:', good.length ? S.fmtDate(good[good.length - 1].at) : '—']])}<label>Number of newest versions to keep:<input type="text" class="sf-num" id="wp-keep" value="${Math.max(1, Math.min(3, good.length))}"></label><p class="note"><gl-i class=warn></gl-i> A deleted backup version cannot be brought back. Check the retention policy before you delete anything.</p></div>`,
       buttons: [{ label: 'Delete', primary: true, onClick: () => { const keep = Math.round(+m.$('#wp-keep').value); if (!(keep >= 1)) return bad(T, 'Keep at least one backup version.'); return ok(T, S.srvAct.backupPrune(c, keep)); } }, { label: 'Cancel' }]
     });
   }
@@ -1326,7 +1326,7 @@
         if (name === 'refresh') return S.render(WB);
         if (name === 'd-last') return wbDetails(c, b.runs[0], 'Last Backup');
         if (name === 'd-all') return wbAll(c);
-        if (name === 'd-next') return b.sched.on ? S.alert('Next Backup', `Status: Scheduled<br>Time: <b>${S.fmtDate(wbNext(b.sched.time).toISOString())}</b><br>Destination: ${h(wbTarget(c, b.sched.target))}<br>Items: ${b.sched.items.map(h).join(', ')}`) : S.alert('Next Backup', 'No backup is scheduled on this server.', null, '⚠️');
+        if (name === 'd-next') return b.sched.on ? S.alert('Next Backup', `Status: Scheduled<br>Time: <b>${S.fmtDate(wbNext(b.sched.time).toISOString())}</b><br>Destination: ${h(wbTarget(c, b.sched.target))}<br>Items: ${b.sched.items.map(h).join(', ')}`) : S.alert('Next Backup', 'No backup is scheduled on this server.', null, 'warn');
         if (name === 'sel') { wbUI.sel = a.dataset.id; S.render(WB); }
       };
       root.ondblclick = e => { const r = e.target.closest('tr[data-id]'); if (r && b) wbDetails(c, b.runs[+gk(r.dataset.id)[1]]); };
@@ -1373,7 +1373,7 @@
     out.forEach(o => { o.used = d.printers.filter(p => p.port === o.name).map(p => p.name); });
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
-  const pmRefuse = (ps, d) => d.fake ? (S.alert(PMT, `<b>${h(ps.name)}</b> is not a print server. Brightwave's printers are installed once, on <b>BW-PRINT01</b>, and every PC connects to them there.<br><br>Open Print Management on your own PC (it manages BW-PRINT01) or sign in to BW-PRINT01 with Remote Desktop.`, null, '⚠️'), true) : false;
+  const pmRefuse = (ps, d) => d.fake ? (S.alert(PMT, `<b>${h(ps.name)}</b> is not a print server. Brightwave's printers are installed once, on <b>BW-PRINT01</b>, and every PC connects to them there.<br><br>Open Print Management on your own PC (it manages BW-PRINT01) or sign in to BW-PRINT01 with Remote Desktop.`, null, 'warn'), true) : false;
 
   // ---- the print queue window --------------------------------------------------
   function queueWin(ps, name) {
@@ -1484,7 +1484,7 @@
     const data = pmData(ps), p = data.printers.find(x => x.name === name); if (!p) return;
     const m = S.modal({
       title: 'Rename Printer', width: 380, body: `<div class="frm" data-x="pm.m.rename"><label>Printer name:<input type="text" id="rn-name" value="${h(name)}"></label></div>`,
-      buttons: [{ label: 'OK', primary: true, onClick: () => { const nm = m.$('#rn-name').value.trim(); if (!nm || nm === name) return !nm ? false : undefined; if (data.printers.some(x => x.name.toLowerCase() === nm.toLowerCase())) return bad(PMT, `A printer named '${h(nm)}' already exists on this print server.`); S.did(`Renamed the printer ${name} to ${nm}`, `<p>⚠️ The share name changed with it if it was the same. Every PC that was connected to <code>\\\\${h(ps.name)}\\${h(name)}</code> has lost that printer and must connect to the new name. On a live print server you rename a printer only when it is new.</p>`); pmx(ps).deployed.forEach(z => { if (z.printer === name) z.printer = nm; }); pmUI.pick = 'p:' + nm; return ok(PMT, S.srvAct.printerSet(ps, name, { name: nm, share: !p.share || p.share === name ? nm : p.share })); } }, { label: 'Cancel' }]
+      buttons: [{ label: 'OK', primary: true, onClick: () => { const nm = m.$('#rn-name').value.trim(); if (!nm || nm === name) return !nm ? false : undefined; if (data.printers.some(x => x.name.toLowerCase() === nm.toLowerCase())) return bad(PMT, `A printer named '${h(nm)}' already exists on this print server.`); S.did(`Renamed the printer ${name} to ${nm}`, `<p><gl-i class=warn></gl-i> The share name changed with it if it was the same. Every PC that was connected to <code>\\\\${h(ps.name)}\\${h(name)}</code> has lost that printer and must connect to the new name. On a live print server you rename a printer only when it is new.</p>`); pmx(ps).deployed.forEach(z => { if (z.printer === name) z.printer = nm; }); pmUI.pick = 'p:' + nm; return ok(PMT, S.srvAct.printerSet(ps, name, { name: nm, share: !p.share || p.share === name ? nm : p.share })); } }, { label: 'Cancel' }]
     });
   }
   function deletePrinter(ps, name) {

@@ -1,0 +1,65 @@
+/* =============================================================================
+   craft.css — CorporateCraft, the mini game (craft.js).
+   Layout: a toolbar on top, the picture on the left with the hotbar over its
+   lower edge, and a side panel with materials, work orders and the workbench.
+   ============================================================================= */
+.cc { height: 100%; display: flex; flex-direction: column; background: #f4f6fa; color: #1c2433; min-height: 0; user-select: none; }
+
+/* ---- toolbar ---- */
+.cc-bar { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: #fff; border-bottom: 1px solid #dfe4ee; flex: none; }
+.cc-seg { display: flex; padding: 2px; background: #edf0f5; border-radius: 8px; }
+.cc-seg button { border: 0; background: none; padding: 4px 12px; border-radius: 6px; font-size: 12px; color: #4a5568; }
+.cc-seg button.on { background: #fff; color: #1c2433; font-weight: 600; box-shadow: 0 1px 2px rgba(20, 30, 60, .18); }
+.cc-sep { width: 1px; height: 20px; background: #dfe4ee; margin: 0 4px; }
+.cc-tb { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border: 1px solid transparent; border-radius: 7px; background: none; font-size: 12px; color: #33405a; }
+.cc-tb:hover { background: #edf0f5; } .cc-tb.on { background: #e3efff; border-color: #a9c8f5; color: #0f4fa0; font-weight: 600; }
+.cc-tb gl-i { font-size: 14px; } .cc-tb.flip gl-i { transform: scaleX(-1); }
+.cc-count { font-size: 12px; color: #5b6578; margin-right: 6px; font-variant-numeric: tabular-nums; }
+
+/* ---- picture ---- */
+.cc-main { flex: 1; min-height: 0; display: flex; container-type: inline-size; }
+.cc-stage { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #dbe4f0; }
+.cc-canvas { display: block; cursor: crosshair; }
+.cc-tip { position: absolute; left: 12px; top: 10px; max-width: calc(100% - 24px); padding: 5px 10px; border-radius: 7px; background: rgba(16, 25, 46, .84); color: #fff; font-size: 12px; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.cc-tip.show { opacity: 1; } .cc-tip.warn { background: #b3261e; }
+
+/* ---- hotbar: the hammer, then everything you can build ---- */
+.cc-hot { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; max-width: calc(100% - 16px); background: rgba(16, 25, 46, .8); border-radius: 12px; box-shadow: 0 6px 18px rgba(10, 20, 50, .3); }
+.cc-slot { position: relative; width: 46px; height: 46px; flex: 0 1 46px; min-width: 30px; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 8px; background: rgba(255, 255, 255, .1); color: #fff; }
+.cc-slot:hover { background: rgba(255, 255, 255, .2); } .cc-slot.on { border-color: #ffd45c; background: rgba(255, 212, 92, .2); }
+.cc-slot img { width: 36px; height: 36px; max-width: 100%; pointer-events: none; } .cc-slot.none img { opacity: .32; filter: grayscale(1); }
+.cc-slot.tool gl-i { font-size: 22px; }
+.cc-slot em { position: absolute; right: 2px; bottom: 0; font-style: normal; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; font-variant-numeric: tabular-nums; } .cc-slot.none em { color: #ff9c94; }
+.cc-slot kbd { position: absolute; left: 3px; top: 1px; font: 600 9px var(--ui); color: rgba(255, 255, 255, .6); }
+
+/* ---- side panel ---- */
+.cc-side { width: 286px; flex: none; display: flex; flex-direction: column; min-height: 0; background: #fff; border-left: 1px solid #dfe4ee; }
+.cc-mats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px; border-bottom: 1px solid #edf0f5; }
+.cc-mats span { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; padding: 5px 7px; border-radius: 7px; background: #f4f6fa; font-size: 10.5px; color: #5b6578; line-height: 1.2; }
+.cc-mats i { grid-row: span 2; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); } .cc-mats b { font-size: 14px; color: #1c2433; font-variant-numeric: tabular-nums; }
+.cc-tabs { display: flex; padding: 0 10px; border-bottom: 1px solid #dfe4ee; flex: none; }
+.cc-tabs button { flex: 1; border: 0; background: none; padding: 9px 4px 8px; font-size: 12.5px; color: #5b6578; border-bottom: 2px solid transparent; }
+.cc-tabs button.on { color: #0f4fa0; font-weight: 600; border-bottom-color: #0f6cbd; } .cc-tabs button:hover { color: #1c2433; }
+.cc-panel { flex: 1; min-height: 0; overflow: auto; padding: 10px; }
+.cc-note { display: flex; gap: 7px; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #eef5fd; font-size: 12px; color: #33405a; } .cc-note gl-i { margin-top: 1px; }
+
+.cc-order { border: 1px solid #dfe4ee; border-radius: 10px; padding: 10px 11px; margin-bottom: 8px; background: #fff; }
+.cc-order.done { background: #f1f8f3; border-color: #b9dcc4; }
+.cc-oh { display: flex; align-items: center; gap: 8px; } .cc-oh b { flex: 1; font-size: 13px; } .cc-oh span { font-size: 11px; font-weight: 600; color: #8a6d00; background: #fff4c9; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.cc-oh i { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #1f2d4f; color: #fff; font-style: normal; font-size: 11px; font-weight: 700; } .cc-order.done .cc-oh i { background: #107c41; } .cc-order.done .cc-oh span { color: #0b6b3a; background: #d6efdd; }
+.cc-order p { margin: 5px 0 6px; font-size: 12px; color: #5b6578; }
+.cc-order ul { list-style: none; margin: 0; padding: 0; } .cc-order li { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; padding: 2px 0; color: #33405a; } .cc-order li gl-i { margin-top: 1px; color: #98a2b3; } .cc-order li.ok { color: #0b6b3a; } .cc-order li.ok gl-i { color: #107c41; }
+
+.cc-rec { display: flex; align-items: center; gap: 9px; padding: 7px 4px; border-bottom: 1px solid #edf0f5; } .cc-rec:last-child { border-bottom: 0; }
+.cc-rec img { width: 38px; height: 38px; flex: none; } .cc-rec > div { flex: 1; min-width: 0; } .cc-rec b { display: block; font-size: 12.5px; }
+.cc-rec span { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; } .cc-rec em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 11px; color: #5b6578; white-space: nowrap; } .cc-rec em.lack { color: #c4314b; font-weight: 600; }
+.cc-rec em i { width: 8px; height: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+.cc-rec .btn { flex: none; min-width: 64px; padding: 4px 8px; border-radius: 6px; border: 1px solid #0f6cbd; background: #0f6cbd; color: #fff; font-size: 12px; font-weight: 600; } .cc-rec .btn:hover:not(:disabled) { background: #0d5ca3; }
+.cc-rec .btn:disabled { background: #f4f6fa; border-color: #dfe4ee; color: #98a2b3; opacity: 1; }
+
+/* ---- "How to play" ---- */
+.cc-help p { margin: 0 0 10px; } .cc-help ol { margin: 0 0 10px; padding-left: 20px; } .cc-help li { margin-bottom: 5px; }
+.cc-help table { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 12.5px; } .cc-help th { text-align: left; white-space: nowrap; padding: 4px 12px 4px 0; font-weight: 600; vertical-align: top; } .cc-help td { padding: 4px 0; color: #4a5568; } .cc-help tr + tr th, .cc-help tr + tr td { border-top: 1px solid #edf0f5; }
+
+/* a narrow window: the side panel gives way to the picture */
+@container (max-width: 760px) { .cc-side { width: 230px; } }

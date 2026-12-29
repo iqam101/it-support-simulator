@@ -28,7 +28,7 @@
   const ipOk = s => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split('.').every(n => +n <= 255);
   const ipN = s => s.split('.').reduce((a, n) => a * 256 + +n, 0);
   const ipS = n => [Math.floor(n / 16777216) % 256, Math.floor(n / 65536) % 256, Math.floor(n / 256) % 256, n % 256].join('.');
-  const stop = (title, html) => { S.alert(title, html, undefined, '⛔'); return false; };
+  const stop = (title, html) => { S.alert(title, html, undefined, 'error'); return false; };
 
   // ---------------------------------------------------------------------------
   // Small icons used only by these consoles (the rest come from icons.js)
@@ -508,7 +508,7 @@
     if (g.status === s) return;
     S.confirm(GPM, `Do you want to change the status for this GPO to: <b>${s}</b>?`, () => {
       g.status = s; g.modified = now();
-      S.did(`GPO status of ${g.name}: ${s}`, s === STATUS[0] ? '<p>Both halves of the GPO — Computer Configuration and User Configuration — are processed again.</p>' : s === STATUS[3] ? '<p>The whole GPO is switched off <b>everywhere it is linked</b>. Compare with disabling a link, which only switches it off for one container.</p>' : `<p>Clients now skip that half of the GPO completely. Admins do this to a GPO that only has settings in the other half: it saves a little processing at every sign-in.</p><p>⚠ If the disabled half does contain settings, they silently stop applying — a classic cause of "the policy shows as applied but nothing happens".</p>`);
+      S.did(`GPO status of ${g.name}: ${s}`, s === STATUS[0] ? '<p>Both halves of the GPO — Computer Configuration and User Configuration — are processed again.</p>' : s === STATUS[3] ? '<p>The whole GPO is switched off <b>everywhere it is linked</b>. Compare with disabling a link, which only switches it off for one container.</p>' : `<p>Clients now skip that half of the GPO completely. Admins do this to a GPO that only has settings in the other half: it saves a little processing at every sign-in.</p><p><gl-i class=warn></gl-i> If the disabled half does contain settings, they silently stop applying — a classic cause of "the policy shows as applied but nothing happens".</p>`);
       S.commit();
     });
     S.render('gpmc');   // puts the drop-down back if the answer is No
@@ -528,7 +528,7 @@
     S.pick({
       title: 'Select User, Computer, or Group', types: 'User, Group, or Built-in security principal', x: 'gp.filter.add', items, onPick: ids => {
         ids.forEach(id => g.filter.push(id)); touch(g);
-        S.did(`Security filtering of ${g.name}: added ${ids.map(fname).join(', ')}`, `<p>${ids.map(i => '<b>' + h(fname(i)) + '</b>').join(', ')} now ${ids.length > 1 ? 'have' : 'has'} the <i>Read</i> and <i>Apply group policy</i> permissions on the GPO. A user or computer must be inside the linked OU <b>and</b> pass this filter to get the settings.</p>${g.filter.includes('auth') && ids.some(i => i !== 'auth') ? '<p>⚠ <b>Authenticated Users</b> is still in the list, so the GPO still applies to everyone. To limit it to the group, remove Authenticated Users.</p>' : ''}`);
+        S.did(`Security filtering of ${g.name}: added ${ids.map(fname).join(', ')}`, `<p>${ids.map(i => '<b>' + h(fname(i)) + '</b>').join(', ')} now ${ids.length > 1 ? 'have' : 'has'} the <i>Read</i> and <i>Apply group policy</i> permissions on the GPO. A user or computer must be inside the linked OU <b>and</b> pass this filter to get the settings.</p>${g.filter.includes('auth') && ids.some(i => i !== 'auth') ? '<p><gl-i class=warn></gl-i> <b>Authenticated Users</b> is still in the list, so the GPO still applies to everyone. To limit it to the group, remove Authenticated Users.</p>' : ''}`);
         S.commit();
       }
     });
@@ -538,9 +538,9 @@
     if (!f || !g.filter.includes(f)) return S.alert(GPM, 'Select a name in the Security Filtering list first.');
     S.confirm(GPM, 'Do you want to remove this delegation privilege?', () => {
       g.filter = g.filter.filter(x => x !== f); gui.fsel = null; touch(g);
-      S.did(`Security filtering of ${g.name}: removed ${fname(f)}`, `<p><b>${h(fname(f))}</b> can no longer apply this GPO.</p>${g.filter.length ? `<p>It now applies only to: ${g.filter.map(x => h(fname(x))).join(', ')} — and only to those of them inside the linked OUs.</p>` : '<p>⚠ The list is empty: the GPO now applies to <b>nobody</b>.</p>'}`);
+      S.did(`Security filtering of ${g.name}: removed ${fname(f)}`, `<p><b>${h(fname(f))}</b> can no longer apply this GPO.</p>${g.filter.length ? `<p>It now applies only to: ${g.filter.map(x => h(fname(x))).join(', ')} — and only to those of them inside the linked OUs.</p>` : '<p><gl-i class=warn></gl-i> The list is empty: the GPO now applies to <b>nobody</b>.</p>'}`);
       S.commit();
-      if (f === 'auth') S.alert(GPM, 'You removed <b>Authenticated Users</b> from Security Filtering.<br><br>Computers must still be able to <i>read</i> a GPO to deliver its user settings. In a real domain, add <b>Domain Computers</b> with Read permission on the Delegation tab, or the GPO will silently stop applying.', undefined, '⚠️');
+      if (f === 'auth') S.alert(GPM, 'You removed <b>Authenticated Users</b> from Security Filtering.<br><br>Computers must still be able to <i>read</i> a GPO to deliver its user settings. In a real domain, add <b>Domain Computers</b> with Read permission on the Delegation tab, or the GPO will silently stop applying.', undefined, 'warn');
     });
   }
   function backup(gs) {
@@ -564,7 +564,7 @@
       const res = pcs.map(p => ({ p, err: p.id !== S.MYPC && !S.reachable(p) ? ['800706ba', 'The RPC server is unavailable.'] : p.trustBroken ? ['80070005', 'Access is denied.'] : null }));
       const ok = res.filter(r => !r.err), fixed2 = ok.filter(r => r.p.issues.gpo);
       ok.forEach(r => { r.p.issues.gpo = false; });
-      S.did(`Forced a Group Policy update on ${c.name}`, `<p>The console created a scheduled task on each computer that runs <code>gpupdate /force</code> within 10 minutes (instantly in this simulator). <b>${ok.length}</b> of ${pcs.length} computers accepted it.</p>${fixed2.length ? `<p>✅ ${fixed2.map(r => '<b>' + h(r.p.name) + '</b>').join(', ')} had not refreshed for days and ${fixed2.length > 1 ? 'have' : 'has'} now applied the current policies.</p>` : ''}${res.length > ok.length ? '<p>The failures are computers the console could not reach: switched off, off the network, or no longer trusted by the domain. They will catch up by themselves at their next start-up — if they can talk to a domain controller.</p>' : ''}`);
+      S.did(`Forced a Group Policy update on ${c.name}`, `<p>The console created a scheduled task on each computer that runs <code>gpupdate /force</code> within 10 minutes (instantly in this simulator). <b>${ok.length}</b> of ${pcs.length} computers accepted it.</p>${fixed2.length ? `<p><gl-i class=ok></gl-i> ${fixed2.map(r => '<b>' + h(r.p.name) + '</b>').join(', ')} had not refreshed for days and ${fixed2.length > 1 ? 'have' : 'has'} now applied the current policies.</p>` : ''}${res.length > ok.length ? '<p>The failures are computers the console could not reach: switched off, off the network, or no longer trusted by the domain. They will catch up by themselves at their next start-up — if they can talk to a domain controller.</p>' : ''}`);
       S.commit();
       S.modal({
         title: 'Remote Group Policy update results', width: 560, body: `<p class="gp-lead" data-x="gp.upd.result">Succeeded: <b>${ok.length}</b> &nbsp; Failed: <b>${res.length - ok.length}</b></p>${grid([['Computer Name', 'gp.upd.result'], ['Error Code', 'gp.upd.result'], ['Error Description', 'gp.upd.result']], res.map(r => `<tr data-x="gp.upd.result"><td><span class="ti">${S.ic('computer')}</span>${h(fq(r.p.name))}</td><td>${r.err ? r.err[0] : ''}</td><td>${r.err ? '<span class="bad">' + r.err[1] + '</span>' : 'Succeeded'}</td></tr>`), 'tall')}`,
@@ -839,9 +839,9 @@
           let ptrNote = '';
           if (ptr) {
             if (ip.startsWith('10.10.')) { D.records.push({ id: 'n' + D.seq++, zone: 'rev', name: ip, type: 'PTR', data: full + '.', ttl: 3600, ts: null }); serial('rev'); ptrNote = `<p>A matching <b>PTR</b> record was created in <code>${ZONES.rev}</code>, so the address ${ip} can be turned back into the name.</p>`; }
-            else { ptrNote = '<p>No PTR record was created: this server has no reverse lookup zone for that address range.</p>'; S.alert('DNS', 'Warning: The associated pointer (PTR) record cannot be created, probably because the referenced reverse lookup zone cannot be found.', undefined, '⚠️'); }
+            else { ptrNote = '<p>No PTR record was created: this server has no reverse lookup zone for that address range.</p>'; S.alert('DNS', 'Warning: The associated pointer (PTR) record cannot be created, probably because the referenced reverse lookup zone cannot be found.', undefined, 'warn'); }
           }
-          S.did(`Created host record ${full}`, `<p>A <b>static</b> Host (A) record now maps <code>${h(full)}</code> to <code>${ip}</code>. Because the zone is stored in Active Directory, BW-DC02 has it within seconds too.</p>${dup ? '<p>⚠ Another host record with this name already exists, so DNS now answers with <b>both</b> addresses in turn (round robin). If that was not intended, delete the wrong one.</p>' : ''}${ptrNote}<p>PCs that asked for this name recently may remember the old answer until its TTL runs out — or until <code>ipconfig /flushdns</code>.</p>`);
+          S.did(`Created host record ${full}`, `<p>A <b>static</b> Host (A) record now maps <code>${h(full)}</code> to <code>${ip}</code>. Because the zone is stored in Active Directory, BW-DC02 has it within seconds too.</p>${dup ? '<p><gl-i class=warn></gl-i> Another host record with this name already exists, so DNS now answers with <b>both</b> addresses in turn (round robin). If that was not intended, delete the wrong one.</p>' : ''}${ptrNote}<p>PCs that asked for this name recently may remember the old answer until its TTL runs out — or until <code>ipconfig /flushdns</code>.</p>`);
           S.commit();
           S.alert('DNS', `The host record ${h(full)} was successfully created.`);
           m.$('[data-f=name]').value = ''; m.$('[data-f=ip]').value = ''; m.$('[data-f=name]').focus();
@@ -865,7 +865,7 @@
           if (!target.includes('.')) target += '.' + dom;
           if (!target.endsWith('.')) target += '.';
           D.records.push({ id: 'n' + D.seq++, zone: z, name, type: 'CNAME', data: target, ttl: 3600, ts: null }); serial(z);
-          S.did(`Created alias ${full}`, `<p><code>${h(full)}</code> is now a second name for <code>${h(target)}</code>. A client that asks for the alias is told "look up that other name instead", and then gets its address.</p><p>The point of an alias: when the service moves to another server you change <b>one</b> record, and nobody's shortcut, mapped drive or bookmark has to change.</p>${S.dnsExtra(name) ? '' : '<p>⚠ The target name does not currently resolve to an address in this zone, so the alias leads nowhere yet.</p>'}`);
+          S.did(`Created alias ${full}`, `<p><code>${h(full)}</code> is now a second name for <code>${h(target)}</code>. A client that asks for the alias is told "look up that other name instead", and then gets its address.</p><p>The point of an alias: when the service moves to another server you change <b>one</b> record, and nobody's shortcut, mapped drive or bookmark has to change.</p>${S.dnsExtra(name) ? '' : '<p><gl-i class=warn></gl-i> The target name does not currently resolve to an address in this zone, so the alias leads nowhere yet.</p>'}`);
           S.commit();
         }
       }, { label: 'Cancel' }]
@@ -902,7 +902,7 @@
     if (k === 'x') return stop(DNSM, row.type === 'SOA' ? 'The Start of Authority (SOA) record cannot be deleted. Every zone must have exactly one.' : `This ${TYPES[row.type]} record is created and maintained by Active Directory. Deleting it would stop computers finding a domain controller, so it is protected in this simulation.`);
     S.confirm(DNSM, `Do you want to delete the record <b>${h(row.name)}</b> from the server?`, () => {
       const D = DS();
-      if (k === 'r') { const r = row.rec; D.records = D.records.filter(x => x !== r); serial(r.zone); S.did(`Deleted DNS record ${r.name}`, `<p>The ${TYPES[r.type]} record <code>${h(r.name)}</code> → <code>${h(r.data)}</code> is gone from the zone on both DNS servers.</p><p>From now on the name does not resolve: users get <i>"can't reach this page"</i> or <i>"could not find host"</i> — although PCs that looked it up recently keep working until their cached answer expires, which makes this kind of mistake show up slowly and unevenly.</p>${r.type === 'A' && D.records.some(x => x.type === 'CNAME' && x.data.replace(/\.$/, '') === (r.name + '.' + ZONES[r.zone])) ? '<p>⚠ An alias (CNAME) still points at this name and is now broken too.</p>' : ''}`); }
+      if (k === 'r') { const r = row.rec; D.records = D.records.filter(x => x !== r); serial(r.zone); S.did(`Deleted DNS record ${r.name}`, `<p>The ${TYPES[r.type]} record <code>${h(r.name)}</code> → <code>${h(r.data)}</code> is gone from the zone on both DNS servers.</p><p>From now on the name does not resolve: users get <i>"can't reach this page"</i> or <i>"could not find host"</i> — although PCs that looked it up recently keep working until their cached answer expires, which makes this kind of mistake show up slowly and unevenly.</p>${r.type === 'A' && D.records.some(x => x.type === 'CNAME' && x.data.replace(/\.$/, '') === (r.name + '.' + ZONES[r.zone])) ? '<p><gl-i class=warn></gl-i> An alias (CNAME) still points at this name and is now broken too.</p>' : ''}`); }
       else { const c = S.obj(v); if (!D.gone.includes(v)) D.gone.push(v); serial('fwd'); serial('rev'); S.did(`Deleted the DNS record of ${c.name}`, `<p>${h(c.name)} is no longer in DNS, so other machines cannot find it <b>by name</b> (remote tools, <code>ping ${h(c.name.toLowerCase())}</code>). Its network connection itself is fine.</p><p>The record was the computer's own dynamic registration. It comes back when the PC next registers: at start-up, at a DHCP renewal, or straight away with <code>ipconfig /registerdns</code> on that PC.</p>`); }
       dui.pick = null;
       S.commit();
@@ -977,7 +977,7 @@
         if (badIp) return stop('DNS', `<b>${h(badIp)}</b> is not a valid IP address. List one forwarder address per line.`);
         if (fw.join() === D.forwarders.join() && !!d.rootHints === D.rootHints && !!d.autoScavenge === D.autoScavenge && !!d.recursionOff === D.recursionOff) return;
         D.forwarders = fw; D.rootHints = !!d.rootHints; D.autoScavenge = !!d.autoScavenge; D.recursionOff = !!d.recursionOff;
-        S.did('Changed DNS server settings on BW-DC01', `<p><b>Forwarders:</b> ${fw.length ? fw.map(h).join(', ') : 'none'}. When a PC asks for a name this server does not own (anything on the internet), the server passes the question to these addresses and caches the answer.</p>${!fw.length ? (D.rootHints ? '<p>With no forwarders the server asks the internet\'s <b>root servers</b> directly. That works, but is slower.</p>' : '<p>⚠ No forwarders <b>and</b> no root hints: this server can no longer resolve any internet name. Staff would see "no internet" although the connection is fine.</p>') : ''}${D.recursionOff ? '<p>⚠ <b>Recursion is disabled</b>, which also disables the forwarders: the server now answers only for its own zones, and every internet name fails.</p>' : ''}${D.autoScavenge ? '<p>Automatic scavenging is on: every 7 days the server removes stale records from zones that have aging enabled.</p>' : ''}`);
+        S.did('Changed DNS server settings on BW-DC01', `<p><b>Forwarders:</b> ${fw.length ? fw.map(h).join(', ') : 'none'}. When a PC asks for a name this server does not own (anything on the internet), the server passes the question to these addresses and caches the answer.</p>${!fw.length ? (D.rootHints ? '<p>With no forwarders the server asks the internet\'s <b>root servers</b> directly. That works, but is slower.</p>' : '<p><gl-i class=warn></gl-i> No forwarders <b>and</b> no root hints: this server can no longer resolve any internet name. Staff would see "no internet" although the connection is fine.</p>') : ''}${D.recursionOff ? '<p><gl-i class=warn></gl-i> <b>Recursion is disabled</b>, which also disables the forwarders: the server now answers only for its own zones, and every internet name fails.</p>' : ''}${D.autoScavenge ? '<p>Automatic scavenging is on: every 7 days the server removes stale records from zones that have aging enabled.</p>' : ''}`);
         S.commit();
       }
     });
@@ -1168,7 +1168,7 @@
       D.authorized = !D.authorized;
       S.did(`${D.authorized ? 'Authorized' : 'Unauthorized'} the DHCP server bw-dc01`, D.authorized
         ? '<p>The server is listed in Active Directory as an approved DHCP server again and answers requests. Devices that could not get an address pick one up at their next attempt (within about 5 minutes).</p>'
-        : '<p>The server was removed from the list of approved DHCP servers in Active Directory. A Windows DHCP server that finds itself not on that list <b>refuses to hand out addresses</b> — a safety net against someone plugging in a rogue server.</p><p>⚠ Nothing breaks immediately: every device keeps its current lease. Then, as leases come up for renewal and new devices join, they get no answer and fall back to useless <b>169.254.x.x</b> addresses — an outage that creeps in over hours or days.</p>');
+        : '<p>The server was removed from the list of approved DHCP servers in Active Directory. A Windows DHCP server that finds itself not on that list <b>refuses to hand out addresses</b> — a safety net against someone plugging in a rogue server.</p><p><gl-i class=warn></gl-i> Nothing breaks immediately: every device keeps its current lease. Then, as leases come up for renewal and new devices join, they get no answer and fall back to useless <b>169.254.x.x</b> addresses — an outage that creeps in over hours or days.</p>');
       S.commit();
     };
     if (D.authorized) S.confirm(DHCPN, 'Are you sure you want to unauthorize this DHCP server? It will stop servicing all clients.', go2); else go2();
@@ -1178,7 +1178,7 @@
       s.active = !s.active;
       S.did(`${s.active ? 'Activated' : 'Deactivated'} scope ${s.name}`, s.active
         ? `<p>The server hands out addresses from <code>${s.start} – ${s.end}</code> again.</p>`
-        : `<p>The server no longer offers or renews addresses on the <b>${h(s.name)}</b> network (${s.net}). Devices keep working on the lease they have — until it reaches renewal time. Then each one is refused, and when the lease finally expires it gives itself a <b>169.254.x.x</b> address and drops off the network.</p><p>⚠ So the damage arrives gradually: a new or restarted PC fails straight away (<code>ipconfig /renew</code> reports that the DHCP server cannot be contacted), everyone else over the next ${dur(s.lease)}. Deactivate is meant for retiring a scope — not for "pausing" one.</p>`);
+        : `<p>The server no longer offers or renews addresses on the <b>${h(s.name)}</b> network (${s.net}). Devices keep working on the lease they have — until it reaches renewal time. Then each one is refused, and when the lease finally expires it gives itself a <b>169.254.x.x</b> address and drops off the network.</p><p><gl-i class=warn></gl-i> So the damage arrives gradually: a new or restarted PC fails straight away (<code>ipconfig /renew</code> reports that the DHCP server cannot be contacted), everyone else over the next ${dur(s.lease)}. Deactivate is meant for retiring a scope — not for "pausing" one.</p>`);
       S.commit();
     };
     if (s.active) S.confirm(DHCPN, 'Are you sure you want to deactivate this scope? Clients will no longer be able to obtain or renew a lease from it.', go2); else go2();
@@ -1216,7 +1216,7 @@
         const before = stats(s).pct, was = s.lease;
         Object.assign(s, { name, desc: String(d.desc).trim(), start, end, lease, ddns: !!d.ddns });
         const after = stats(s).pct;
-        S.did(`Changed scope ${s.name}`, `<p>Range <code>${start} – ${end}</code>, lease duration <b>${dur(lease)}</b>.</p>${lease !== was ? `<p>The lease duration is how long a device may keep its address without checking in. <b>Long</b> (8 days) suits office PCs that are here every day. <b>Short</b> (a few hours) suits guest Wi-Fi, where visitors come and go and a long lease leaves hundreds of addresses reserved for phones that left the building days ago.</p><p>Existing leases keep their old expiry; the new duration applies as each device renews.</p>` : ''}${before !== after ? `<p>${after < before ? '✅' : '⚠'} Addresses in use: ${before}% → <b>${after}%</b>.</p>` : ''}`);
+        S.did(`Changed scope ${s.name}`, `<p>Range <code>${start} – ${end}</code>, lease duration <b>${dur(lease)}</b>.</p>${lease !== was ? `<p>The lease duration is how long a device may keep its address without checking in. <b>Long</b> (8 days) suits office PCs that are here every day. <b>Short</b> (a few hours) suits guest Wi-Fi, where visitors come and go and a long lease leaves hundreds of addresses reserved for phones that left the building days ago.</p><p>Existing leases keep their old expiry; the new duration applies as each device renews.</p>` : ''}${before !== after ? `<p>${after < before ? '<gl-i class=ok></gl-i>' : '<gl-i class=warn></gl-i>'} Addresses in use: ${before}% → <b>${after}%</b>.</p>` : ''}`);
         S.commit();
       }
     });
@@ -1231,7 +1231,7 @@
           if (s.excl.some(e => ipN(a) <= ipN(e[1]) && ipN(b) >= ipN(e[0]))) return stop(DHCPN, 'The specified range overlaps an existing exclusion range.');
           const hit = leases(s).filter(l => ipN(l.ip) >= ipN(a) && ipN(l.ip) <= ipN(b));
           s.excl.push([a, b]);
-          S.did(`Excluded ${a === b ? a : a + ' – ' + b} from scope ${s.name}`, `<p>The server will never hand out ${a === b ? 'this address' : 'these addresses'}. Exclusions protect addresses that are typed into a device by hand (switches, a firewall, an old printer) so DHCP cannot give the same address to a laptop and cause an <b>IP address conflict</b>.</p>${hit.length ? `<p>⚠ ${hit.length} device${hit.length === 1 ? '' : 's'} currently hold${hit.length === 1 ? 's' : ''} an address in that range (${hit.slice(0, 3).map(l => h(l.name)).join(', ')}${hit.length > 3 ? '…' : ''}). They keep it until renewal, then are moved to another address.</p>` : ''}`);
+          S.did(`Excluded ${a === b ? a : a + ' – ' + b} from scope ${s.name}`, `<p>The server will never hand out ${a === b ? 'this address' : 'these addresses'}. Exclusions protect addresses that are typed into a device by hand (switches, a firewall, an old printer) so DHCP cannot give the same address to a laptop and cause an <b>IP address conflict</b>.</p>${hit.length ? `<p><gl-i class=warn></gl-i> ${hit.length} device${hit.length === 1 ? '' : 's'} currently hold${hit.length === 1 ? 's' : ''} an address in that range (${hit.slice(0, 3).map(l => h(l.name)).join(', ')}${hit.length > 3 ? '…' : ''}). They keep it until renewal, then are moved to another address.</p>` : ''}`);
           S.commit();
         }
       }, { label: 'Close' }]
@@ -1288,7 +1288,7 @@
     if (!r) return;
     S.confirm(DHCPN, `Are you sure you want to delete this reservation?<br><br><b>[${r.ip}] ${h(r.name)}</b>`, () => {
       s.res = s.res.filter(x => x !== r); hui.pick = null;
-      S.did(`Deleted reservation ${r.name}`, `<p><code>${r.ip}</code> is no longer tied to ${h(r.name)}. At its next renewal the device gets whatever address is free — probably a different one.</p><p>⚠ Anything that reaches it <b>by IP address</b> (a printer port on the print server, a firewall rule, a scan-to-folder setting) stops working when the address changes.</p>`);
+      S.did(`Deleted reservation ${r.name}`, `<p><code>${r.ip}</code> is no longer tied to ${h(r.name)}. At its next renewal the device gets whatever address is free — probably a different one.</p><p><gl-i class=warn></gl-i> Anything that reaches it <b>by IP address</b> (a printer port on the print server, a firewall rule, a scan-to-folder setting) stops working when the address changes.</p>`);
       S.commit();
     });
   }
@@ -1312,7 +1312,7 @@
           if (JSON.stringify(next) === JSON.stringify(own)) return;
           if (s) s.opts = next; else D.serverOpts = next;
           const eff = Object.assign({}, D.serverOpts, s ? s.opts : {}), bad = (s ? [s] : D.scopes).filter(x => !Object.assign({}, D.serverOpts, x.opts)['003'] || !Object.assign({}, D.serverOpts, x.opts)['006']);
-          S.did(`Changed ${s ? 'scope options of ' + s.name : 'DHCP server options'}`, `<p>Options are the extra settings delivered <b>with</b> the IP address. Now in effect${s ? ' for this scope' : ' server-wide'}:</p><ul>${Object.keys(eff).sort().map(c => `<li><b>${c} ${OPTS[c][0]}</b>: ${eff[c].map(h).join(', ')}</li>`).join('')}</ul><p>${s ? 'A scope option overrides the server option with the same number.' : 'Server options apply to every scope that does not set its own value.'} Devices receive the change at their next renewal — or at once with <code>ipconfig /renew</code>.</p>${bad.length ? `<p>⚠ ${bad.map(x => h(x.name)).join(', ')}: without <b>003 Router</b> devices cannot leave their own network (no internet, no servers); without <b>006 DNS Servers</b> they cannot resolve any name. Either way users report "the network is down".</p>` : ''}`);
+          S.did(`Changed ${s ? 'scope options of ' + s.name : 'DHCP server options'}`, `<p>Options are the extra settings delivered <b>with</b> the IP address. Now in effect${s ? ' for this scope' : ' server-wide'}:</p><ul>${Object.keys(eff).sort().map(c => `<li><b>${c} ${OPTS[c][0]}</b>: ${eff[c].map(h).join(', ')}</li>`).join('')}</ul><p>${s ? 'A scope option overrides the server option with the same number.' : 'Server options apply to every scope that does not set its own value.'} Devices receive the change at their next renewal — or at once with <code>ipconfig /renew</code>.</p>${bad.length ? `<p><gl-i class=warn></gl-i> ${bad.map(x => h(x.name)).join(', ')}: without <b>003 Router</b> devices cannot leave their own network (no internet, no servers); without <b>006 DNS Servers</b> they cannot resolve any name. Either way users report "the network is down".</p>` : ''}`);
           S.commit();
         }
       }, { label: 'Cancel' }]

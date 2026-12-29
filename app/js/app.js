@@ -49,16 +49,20 @@
       S.render('tickets'); S.render('home');
       S.modal({
         title: 'Promotion!', theme: 'fluent', width: 440,
-        body: `<div class="levelup"><div class="levelup-star">⭐</div><h2>Level ${after}: ${h(L.name)}</h2><p>${h(L.blurb)}</p><p class="muted">New tickets have arrived in the Service Desk queue.</p></div>`,
+        body: `<div class="levelup"><div class="levelup-star"><gl-i class=star></gl-i></div><h2>Level ${after}: ${h(L.name)}</h2><p>${h(L.blurb)}</p><p class="muted">New tickets have arrived in the Service Desk queue.</p></div>`,
         buttons: [{ label: 'Back to work', primary: true }]
       });
     }
   };
 
+  // The level badge: a ring that fills with your progress to the next rank, the level number inside.
+  S.ring = (lvl, pct, size) => `<svg class="xp-ring" width="${size}" height="${size}" viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="15"/>${pct > 0 ? `<circle class="fg" cx="18" cy="18" r="15" stroke-dasharray="${(Math.min(100, pct) * .9425).toFixed(1)} 94.25" transform="rotate(-90 18 18)"/>` : ''}<text x="18" y="23" text-anchor="middle">${lvl}</text></svg>`;
+
   S.renderTop = function () {
     const g = S.state.game, lvl = S.level(), cur = S.LEVELS[lvl - 1], next = S.LEVELS[lvl];
     const pct = next ? Math.round((g.xp - cur.xp) / (next.xp - cur.xp) * 100) : 100;
-    $('#xp').innerHTML = `<div class="xp-rank">Lv ${lvl} · ${h(cur.name)}</div><div class="xp-bar"><i style="width:${pct}%"></i></div><div class="xp-num">${g.xp} XP${next ? ' / ' + next.xp : ''}</div>`;
+    $('#xp').innerHTML = `${S.ring(lvl, pct, 34)}<div class="xp-t"><div class="xp-rank">${h(cur.name)}</div><div class="xp-num">Level ${lvl} · <b>${g.xp}</b>${next ? ' / ' + next.xp : ''} XP</div></div>`;
+    $('#xp').title = next ? `${next.xp - g.xp} XP to ${next.name}` : 'Top rank reached';
     const open = S.TICKETS ? S.TICKETS.filter(t => t.level <= lvl && S.ticketStatus(t) !== 'resolved').length : 0;
     $('#badge-tickets').textContent = open || '';
     const at = S.TICKETS && g.active ? S.TICKETS.find(t => t.id === g.active) : null;
@@ -78,9 +82,9 @@
     if (S.pinned && !force) return;
     $('#coach-explain').innerHTML =
       `<div class="cx-kicker">${h(x.w || 'Explanation')}</div><h3>${h(x.t)}</h3><div class="cx-body">${x.d}</div>` +
-      (x.real ? `<div class="cx-real"><b>💼 In a real company</b>${x.real}</div>` : '') +
-      (x.warn ? `<div class="cx-warn"><b>⚠️ Watch out</b>${x.warn}</div>` : '') +
-      (x.cmd ? `<div class="cx-cmd"><b>⌨️ Same thing in the terminal</b><code>${h(x.cmd)}</code></div>` : '');
+      (x.real ? `<div class="cx-real"><b><gl-i class=case></gl-i> In a real company</b>${x.real}</div>` : '') +
+      (x.warn ? `<div class="cx-warn"><b><gl-i class=warn></gl-i> Watch out</b>${x.warn}</div>` : '') +
+      (x.cmd ? `<div class="cx-cmd"><b><gl-i class=kbd></gl-i> Same thing in the terminal</b><code>${h(x.cmd)}</code></div>` : '');
     $('#coach-explain').scrollTop = 0;
   };
 
@@ -93,11 +97,11 @@
   function renderLog(flash) {
     const log = S.state.log;
     $('#coach-log').innerHTML = log.length
-      ? log.map((e, i) => `<div class="log-item${i === 0 && flash ? ' flash' : ''}"><div class="log-t">${h(e.t)}<span>${new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>${i === 0 ? `<div class="log-d">${e.d}</div>` : ''}</div>`).join('')
+      ? log.map((e, i) => `<div class="log-item${i === 0 && flash ? ' flash' : ''}"><div class="log-t">${h(S.plain(e.t))}<span>${new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>${i === 0 ? `<div class="log-d">${S.plain(e.d)}</div>` : ''}</div>`).join('')
       : '<div class="log-empty">Nothing yet. When you change something — reset a password, move a computer, run a command — the Coach explains here what really happened in the background.</div>';
     $$('#coach-log .log-item').forEach((el, i) => el.onclick = () => {
       // clicking an older entry expands it
-      if (!$('.log-d', el)) { const d = document.createElement('div'); d.className = 'log-d'; d.innerHTML = log[i].d; el.appendChild(d); }
+      if (!$('.log-d', el)) { const d = document.createElement('div'); d.className = 'log-d'; d.innerHTML = S.plain(log[i].d); el.appendChild(d); }
     });
   }
 
@@ -176,7 +180,8 @@
   };
   // Message boxes. Windows ones get the familiar blue "i", yellow triangle or red cross;
   // web ones get the thinner icons the Microsoft 365 portal uses.
-  const KIND = { '⛔': 'error', '⚠️': 'warn' };
+  // The icon argument is 'error' or 'warn'; anything else shows the "i".
+  const KIND = { error: 'error', warn: 'warn' };
   const msgBody = (html, kind, theme) => `<div class="msg"><div class="msg-ico">${theme && theme !== 'win' ? `<span class="fl-ico ${kind}">${S.fi(kind, 26)}</span>` : S.ic(kind, 32)}</div><div>${html}</div></div>`;
   S.alert = (title, html, theme, icon) => S.modal({ title, theme, cls: 'msgbox', body: msgBody(html, KIND[icon] || 'info', theme) });
   S.confirm = (title, html, onYes, theme) => S.modal({
@@ -225,7 +230,7 @@
   S.toast = function (html, kind, app) {
     const t = document.createElement('div');
     t.className = 'toast ' + (kind || '');
-    t.innerHTML = `<div class="toast-h">${kind === 'xp' ? '⭐ Experience earned' : h(app || 'IT Support Simulator')}</div><div class="toast-b">${html}</div>`;
+    t.innerHTML = `<div class="toast-h">${kind === 'xp' ? '<gl-i class=star></gl-i> Experience earned' : h(app || 'IT Support Simulator')}</div><div class="toast-b">${html}</div>`;
     $('#toasts').appendChild(t);
     while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();   // never bury the screen in toasts
     setTimeout(() => t.classList.add('out'), 4200);
@@ -282,12 +287,10 @@
             </div>
           </div>
           <div class="rank-card" data-x="shell.xp">
-            <div class="rank-lvl">Level ${lvl}</div>
-            <div class="rank-name">${h(L.name)}</div>
+            <div class="rank-top">${S.ring(lvl, next ? Math.round((g.xp - L.xp) / (next.xp - L.xp) * 100) : 100, 60)}<div><div class="rank-lvl">Level ${lvl} of ${S.LEVELS.length}</div><div class="rank-name">${h(L.name)}</div></div></div>
             <div class="rank-blurb">${h(L.blurb)}</div>
-            <div class="xp-bar big"><i style="width:${next ? Math.round((g.xp - L.xp) / (next.xp - L.xp) * 100) : 100}%"></i></div>
-            <div class="rank-xp">${g.xp} XP ${next ? `· ${next.xp - g.xp} XP to <b>${h(next.name)}</b>` : '· top rank reached'}</div>
-            <div class="rank-stats"><span><b>${done}</b>/${S.TICKETS.length} tickets resolved</span><span><b>${locked}</b> locked accounts</span></div>
+            <div class="rank-xp"><b>${g.xp} XP</b> ${next ? `· ${next.xp - g.xp} XP to ${h(next.name)}` : '· top rank reached'}</div>
+            <div class="rank-stats"><span><b>${done}<small>/${S.TICKETS.length}</small></b>tickets resolved</span><span><b>${open.length}</b>waiting in the queue</span><span><b>${locked}</b>locked accounts</span></div>
           </div>
         </section>
 
@@ -314,27 +317,27 @@
         <div class="arch">
           <div class="arch-col">
             <div class="arch-h">In the office (on-premises)</div>
-            <div class="arch-box" data-x="arch.staff"><i>🧑‍💼</i><b>Staff</b><span>14 employees in 5 departments</span></div>
-            <div class="arch-box" data-x="arch.pcs"><i>💻</i><b>Workstations</b><span>BW-LT-001 … joined to the domain</span></div>
-            <div class="arch-box" data-x="arch.servers"><i>🗄️</i><b>File &amp; print servers</b><span>BW-FS01 · BW-PRINT01 · BW-WEB01</span></div>
+            <div class="arch-box" data-x="arch.staff"><i><gl-i class=person></gl-i></i><b>Staff</b><span>14 employees in 5 departments</span></div>
+            <div class="arch-box" data-x="arch.pcs"><i><gl-i class=laptop></gl-i></i><b>Workstations</b><span>BW-LT-001 … joined to the domain</span></div>
+            <div class="arch-box" data-x="arch.servers"><i><gl-i class=server></gl-i></i><b>File &amp; print servers</b><span>BW-FS01 · BW-PRINT01 · BW-WEB01</span></div>
           </div>
           <div class="arch-arrow">sign in<br>➜</div>
           <div class="arch-col">
             <div class="arch-h">Identity</div>
-            <div class="arch-box hi" data-x="arch.dc"><i>🏢</i><b>Domain controllers</b><span>BW-DC01 · BW-DC02<br>Active Directory, DNS, DHCP</span></div>
-            <div class="arch-box" data-x="arch.gpo"><i>📜</i><b>Group Policy</b><span>Settings pushed to PCs and users</span></div>
+            <div class="arch-box hi" data-x="arch.dc"><i><gl-i class=building></gl-i></i><b>Domain controllers</b><span>BW-DC01 · BW-DC02<br>Active Directory, DNS, DHCP</span></div>
+            <div class="arch-box" data-x="arch.gpo"><i><gl-i class=doc></gl-i></i><b>Group Policy</b><span>Settings pushed to PCs and users</span></div>
           </div>
           <div class="arch-arrow">sync every<br>30 min<br>⇄</div>
           <div class="arch-col">
             <div class="arch-h">Bridge</div>
-            <div class="arch-box" data-x="arch.sync"><i>🔄</i><b>Entra Connect</b><span>Copies users, groups and password hashes to the cloud</span></div>
+            <div class="arch-box" data-x="arch.sync"><i><gl-i class=sync></gl-i></i><b>Entra Connect</b><span>Copies users, groups and password hashes to the cloud</span></div>
           </div>
           <div class="arch-arrow"><br>➜</div>
           <div class="arch-col">
             <div class="arch-h">In the cloud (Microsoft 365)</div>
-            <div class="arch-box hi" data-x="arch.entra"><i>🪪</i><b>Entra ID</b><span>Cloud sign-in, MFA, admin roles</span></div>
-            <div class="arch-box" data-x="arch.exo"><i>📧</i><b>Exchange Online</b><span>Mailboxes, shared mailboxes</span></div>
-            <div class="arch-box" data-x="arch.teams"><i>💬</i><b>Teams · SharePoint · OneDrive</b><span>Chat, meetings and files</span></div>
+            <div class="arch-box hi" data-x="arch.entra"><i><gl-i class=badge></gl-i></i><b>Entra ID</b><span>Cloud sign-in, MFA, admin roles</span></div>
+            <div class="arch-box" data-x="arch.exo"><i><gl-i class=mail></gl-i></i><b>Exchange Online</b><span>Mailboxes, shared mailboxes</span></div>
+            <div class="arch-box" data-x="arch.teams"><i><gl-i class=chat></gl-i></i><b>Teams · SharePoint · OneDrive</b><span>Chat, meetings and files</span></div>
           </div>
         </div>
         <p class="disclaimer">Independent training simulation. Brightwave Logistics, its staff and its data are fictional. Not affiliated with or endorsed by Microsoft; product names are used only to describe what is being simulated.</p>
@@ -350,14 +353,14 @@
   function updateDialog() {
     const U = window.simUpdater;
     if (!U) return S.alert('Software update', 'Updates are installed from the desktop app. You are running the simulator in a browser, which always shows the files on disk.', 'fluent');
-    const m = S.modal({ title: 'Software update', theme: 'fluent', width: 480, body: '<div class="ffrm upd"><p>⏳ Checking GitHub for a newer version…</p></div>', buttons: [{ label: 'Close' }] });
+    const m = S.modal({ title: 'Software update', theme: 'fluent', width: 480, body: '<div class="ffrm upd"><p><gl-i class=clock></gl-i> Checking GitHub for a newer version…</p></div>', buttons: [{ label: 'Close' }] });
     const show = html => { if (m.root.isConnected) m.body.innerHTML = `<div class="ffrm upd">${html}</div>`; };
-    const fail = r => show(`<p>⚠️ <b>Could not check for updates.</b></p><p class="muted">${h(r.error || 'Unknown error')}</p>`);
+    const fail = r => show(`<p><gl-i class=warn></gl-i> <b>Could not check for updates.</b></p><p class="muted">${h(r.error || 'Unknown error')}</p>`);
     U.check().then(r => {
       if (!r.ok) return fail(r);
-      if (!r.latest) return show(`<p>✅ You are on version <b>${h(r.current)}</b>.</p><p class="muted">No releases have been published yet.</p>`);
-      if (!r.hasUpdate) return show(`<p>✅ <b>You are up to date.</b></p><p class="muted">Installed: ${h(r.current)} · Latest release: ${h(r.latest)}</p>`);
-      show(`<p>🎉 <b>Version ${h(r.latest)} is available</b> <span class="muted">(you have ${h(r.current)})</span></p>
+      if (!r.latest) return show(`<p><gl-i class=ok></gl-i> You are on version <b>${h(r.current)}</b>.</p><p class="muted">No releases have been published yet.</p>`);
+      if (!r.hasUpdate) return show(`<p><gl-i class=ok></gl-i> <b>You are up to date.</b></p><p class="muted">Installed: ${h(r.current)} · Latest release: ${h(r.latest)}</p>`);
+      show(`<p><gl-i class=star></gl-i> <b>Version ${h(r.latest)} is available</b> <span class="muted">(you have ${h(r.current)})</span></p>
         ${r.notes ? `<div class="upd-notes">${h(r.notes)}</div>` : ''}
         <p class="muted">${r.canAuto ? 'The update downloads in a few seconds and the app reloads. Your XP and progress are kept.' : 'This release has to be downloaded as a full app.'}</p>
         <button class="btn primary" id="upd-go">${r.canAuto ? 'Update now' : 'Open download page'}</button>`);
@@ -366,8 +369,8 @@
         if (!r.canAuto) return U.openDownloadPage();
         go.disabled = true; go.textContent = 'Downloading…';
         U.apply().then(a => {
-          if (a.ok) { try { localStorage.setItem('itsim.updated', a.version); } catch (e) { /* ignore */ } return show(`<p>✅ <b>Updated to ${h(a.version)}.</b> Reloading…</p>`); }
-          if (a.needFull) { show('<p>ℹ️ <b>This update needs the full app.</b></p><p class="muted">It changes the desktop program itself, so it cannot be applied in place. Download the new version, then replace your app folder with it.</p><button class="btn primary" id="upd-open">Open download page</button>'); m.$('#upd-open').onclick = () => U.openDownloadPage(); return; }
+          if (a.ok) { try { localStorage.setItem('itsim.updated', a.version); } catch (e) { /* ignore */ } return show(`<p><gl-i class=ok></gl-i> <b>Updated to ${h(a.version)}.</b> Reloading…</p>`); }
+          if (a.needFull) { show('<p><gl-i class=info></gl-i> <b>This update needs the full app.</b></p><p class="muted">It changes the desktop program itself, so it cannot be applied in place. Download the new version, then replace your app folder with it.</p><button class="btn primary" id="upd-open">Open download page</button>'); m.$('#upd-open').onclick = () => U.openDownloadPage(); return; }
           fail(a);
         });
       };
@@ -379,7 +382,7 @@
     const U = window.simUpdater;
     if (!U) return;
     U.info().then(i => { $('#app-version').textContent = 'v' + i.version; });
-    try { const v = localStorage.getItem('itsim.updated'); if (v) { localStorage.removeItem('itsim.updated'); S.toast(`✅ Updated to version <b>${h(v)}</b>`, 'ok'); } } catch (e) { /* ignore */ }
+    try { const v = localStorage.getItem('itsim.updated'); if (v) { localStorage.removeItem('itsim.updated'); S.toast(`<gl-i class=ok></gl-i> Updated to version <b>${h(v)}</b>`, 'ok'); } } catch (e) { /* ignore */ }
     // Quiet check a few seconds after start: just puts a dot on the button if something newer exists.
     setTimeout(() => U.check().then(r => { if (r.ok && r.hasUpdate) { $('#btn-update').classList.add('has'); $('#btn-update').title = 'Version ' + r.latest + ' is available'; } }).catch(() => { }), 4000);
   }
@@ -389,7 +392,7 @@
   // ---------------------------------------------------------------------------
   S.boot = function () {
     initUpdater();
-    $('#coach-pin').onclick = () => { S.pinned = !S.pinned; $('#coach-pin').classList.toggle('on', S.pinned); $('#coach-pin').textContent = S.pinned ? '📌 Pinned' : '📌 Pin'; };
+    $('#coach-pin').onclick = () => { S.pinned = !S.pinned; $('#coach-pin').classList.toggle('on', S.pinned); $('#coach-pin').innerHTML = S.gl('pin') + (S.pinned ? ' Pinned' : ' Pin'); };
     $('#btn-reset').onclick = () => S.confirm('Reset simulation', 'This puts the whole company back to how it was on day one and <b>clears your XP and ticket progress</b>.<br><br>Do you want to start again?', () => {
       S.reset(); S.toast('Simulation reset to day one.'); renderLog(); S.render(); S.go('home');
     }, 'fluent');

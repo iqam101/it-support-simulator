@@ -683,7 +683,7 @@
         const s = tstate(it.id), steps = stepsFor(it.id, sh.at);
         if (!it.t0 && s.status !== 'new') { it.t0 = Date.now(); dirty = true; }
         steps.forEach((x, i) => {
-          if (x.ok && x.k !== 'good' && !it.seen.includes(i)) { it.seen.push(i); dirty = true; if (i > 0 && i < steps.length - 1) S.toast(`✔ ${h(x.t)}`, 'ok', 'Training · ' + it.id); }
+          if (x.ok && x.k !== 'good' && !it.seen.includes(i)) { it.seen.push(i); dirty = true; if (i > 0 && i < steps.length - 1) S.toast(`<gl-i class=check></gl-i> ${h(x.t)}`, 'ok', 'Training · ' + it.id); }
         });
         if (s.status === 'resolved') { it.t1 = Date.now(); it.final = steps; dirty = true; }
       });
@@ -704,7 +704,7 @@
     S.save();
     S.did('Training shift finished', `<p>${done} of ${rows.length} tickets resolved, average ${avg} marks out of 100: grade <b>${rec.grade}</b>.</p><p>Open <b>Training</b> for the report: it shows, ticket by ticket, where the marks went.</p>`);
     if (rec.bonus) S.addXp(rec.bonus, '— training shift bonus');
-    S.toast(`🎯 <b>Shift finished: grade ${rec.grade}</b>. Open Training for your report.`, 'ok', 'Training');
+    S.toast(`<gl-i class=target></gl-i> <b>Shift finished: grade ${rec.grade}</b>. Open Training for your report.`, 'ok', 'Training');
     S.render();
   }
 
@@ -713,7 +713,8 @@
     const b = $('#btn-train'); if (!b) return;
     const tr = TR(), sh = tr.shift;
     b.classList.toggle('on', !!sh); b.classList.toggle('has', !sh && !!tr.last && !tr.last.seen);
-    b.textContent = sh ? `🎯 Training ${sh.items.filter(i => i.t1).length}/${sh.items.length}` : tr.last && !tr.last.seen ? '🎯 Shift report' : '🎯 Start training';
+    const done = sh ? sh.items.filter(i => i.t1).length : 0;
+    b.innerHTML = sh ? `${S.gl('target')}<span>Training</span><em>${done}/${sh.items.length}</em>` : tr.last && !tr.last.seen ? `${S.gl('clip')}<span>Shift report</span>` : `${S.gl('target')}<span>Start training</span>`;
   }
   $('#btn-train').onclick = () => S.go('training');
   const top0 = S.renderTop;
@@ -725,8 +726,8 @@
   // The task list as it is drawn (in the Training window and inside a ticket)
   // ---------------------------------------------------------------------------
   const TAG = { look: ['Investigation', 'trn.step.look'], good: ['Good practice', 'trn.step.good'], need: ['', 'trn.step.need'] };
-  const stepList = steps => `<ol class="trn-steps">${steps.map(x => `<li class="${x.k} ${x.ok ? 'ok' : ''}" data-x="${TAG[x.k][1]}"><i>${x.ok ? '✔' : x.k === 'look' ? '🔍' : x.k === 'good' ? '🛡' : ''}</i><span>${h(x.t)}</span>${TAG[x.k][0] ? `<em>${TAG[x.k][0]}</em>` : ''}</li>`).join('')}</ol>`;
-  const CHI = { email: '📧', phone: '📞', walkup: '🚶', portal: '🌐', alert: '🔔' };
+  const stepList = steps => `<ol class="trn-steps">${steps.map(x => `<li class="${x.k} ${x.ok ? 'ok' : ''}" data-x="${TAG[x.k][1]}"><i>${x.ok ? '<gl-i class=check></gl-i>' : x.k === 'look' ? '<gl-i class=search></gl-i>' : x.k === 'good' ? '<gl-i class=shield></gl-i>' : ''}</i><span>${h(x.t)}</span>${TAG[x.k][0] ? `<em>${TAG[x.k][0]}</em>` : ''}</li>`).join('')}</ol>`;
+  const CHI = { email: '<gl-i class=mail></gl-i>', phone: '<gl-i class=phone></gl-i>', walkup: '<gl-i class=person></gl-i>', portal: '<gl-i class=globe></gl-i>', alert: '<gl-i class=bell></gl-i>' };
   const SRC = { sim: 'Practice case', ai: 'AI-written case' };
 
   // Inside a ticket: its task list, when it is part of the shift or a practice case.
@@ -752,10 +753,10 @@
     const s = tstate(it.id), u = o(t.from), steps = it.final || stepsFor(it.id, sh.at), sc = score(it, sh), res = s.status === 'resolved';
     return `<div class="trn-card ${res ? 'done' : cur ? 'cur' : ''}" data-x="trn.card">
       <div class="trn-card-h">
-        <span class="tch">${CHI[t.channel] || '🎫'}</span>
+        <span class="tch">${CHI[t.channel] || '<gl-i class=ticket></gl-i>'}</span>
         <div><b>${h(t.title)}</b><em>${h(t.id)} · ${u ? h(u.display) : 'System'}${t.gen ? ' · ' + h(SRC[t.gen] || 'Practice case') : ''}</em></div>
-        <span class="trn-chips">${s.status === 'new' ? '<span class="pri none">Untriaged</span>' : `<span class="pri ${t.priority}">${t.priority}</span><span class="trn-tri ${s.triage ? 'ok' : 'no'}" data-x="trn.score">${s.triage ? 'priority ✔' : 'priority ✖'}</span>`}
-          ${s.hints ? `<span class="trn-help" data-x="trn.score">💡 ${s.hints} hint${s.hints > 1 ? 's' : ''}</span>` : ''}${s.ai ? `<span class="trn-help" data-x="trn.score">✨ ${s.ai} AI</span>` : ''}
+        <span class="trn-chips">${s.status === 'new' ? '<span class="pri none">Untriaged</span>' : `<span class="pri ${t.priority}">${t.priority}</span><span class="trn-tri ${s.triage ? 'ok' : 'no'}" data-x="trn.score">${s.triage ? 'priority <gl-i class=check></gl-i>' : 'priority <gl-i class=cross></gl-i>'}</span>`}
+          ${s.hints ? `<span class="trn-help" data-x="trn.score"><gl-i class=bulb></gl-i> ${s.hints} hint${s.hints > 1 ? 's' : ''}</span>` : ''}${s.ai ? `<span class="trn-help" data-x="trn.score"><gl-i class=spark></gl-i> ${s.ai} AI</span>` : ''}
           ${res ? `<span class="trn-marks" data-x="trn.score">${sc.total}/100</span>` : s.fixed ? '<span class="chip fixed">Fix detected</span>' : s.status === 'progress' ? '<span class="chip prog">In progress</span>' : ''}</span>
       </div>
       ${stepList(steps)}
@@ -775,7 +776,7 @@
         <h2>Shift report <span>${h(S.fmtDate(new Date(r.at).toISOString()))} · ${mins(r.end - r.at)}</span></h2>
         <p>${h(GRADE[r.grade])} ${r.done} of ${r.n} tickets resolved${r.bonus ? ` · <b>+${r.bonus} XP</b> shift bonus` : ''}.</p>
         <table class="trn-table"><tr><th>Ticket</th><th data-x="trn.score">Priority</th><th data-x="trn.score">Fixed</th><th data-x="trn.score">Investigation</th><th data-x="trn.score">Without help</th><th>Time</th><th>Marks</th></tr>
-        ${r.rows.map(x => `<tr class="${x.done ? '' : 'undone'}"><td><b>${h(x.id)}</b> ${h(x.title)}</td><td>${x.done ? (x.triage ? '✔ ' : '✖ ') + h(x.pri) : '—'}</td><td>${x.done ? '✔' : 'not resolved'}</td><td>${x.done ? x.sc.extra[0] + '/' + x.sc.extra[1] : '—'}</td><td>${x.done ? (x.hints || x.ai ? `${x.hints} hint${x.hints === 1 ? '' : 's'}${x.ai ? ', ' + x.ai + ' AI' : ''}` : '✔ none') : '—'}</td><td>${x.mins ? x.mins + ' min' : '—'}</td><td><b>${x.sc.total}</b></td></tr>`).join('')}</table>
+        ${r.rows.map(x => `<tr class="${x.done ? '' : 'undone'}"><td><b>${h(x.id)}</b> ${h(x.title)}</td><td>${x.done ? (x.triage ? '<gl-i class=check></gl-i> ' : '<gl-i class=cross></gl-i> ') + h(x.pri) : '—'}</td><td>${x.done ? '<gl-i class=check></gl-i>' : 'not resolved'}</td><td>${x.done ? x.sc.extra[0] + '/' + x.sc.extra[1] : '—'}</td><td>${x.done ? (x.hints || x.ai ? `${x.hints} hint${x.hints === 1 ? '' : 's'}${x.ai ? ', ' + x.ai + ' AI' : ''}` : '<gl-i class=check></gl-i> none') : '—'}</td><td>${x.mins ? x.mins + ' min' : '—'}</td><td><b>${x.sc.total}</b></td></tr>`).join('')}</table>
         ${tips.length ? `<ul class="trn-tips">${tips.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
       </div>
     </section>`;
@@ -793,7 +794,7 @@
             <div class="trn-bar-t"><h1>Training shift in progress</h1><p>Work the tickets in any order. Tasks tick themselves off as the simulator sees them done in the company. <span class="muted">Started ${mins(Date.now() - sh.at)} ago${live.length ? ` · ${avg}/100 so far` : ''}</span></p></div>
             <button class="btn" data-act="end" data-x="trn.end">End shift now</button>
           </section>
-          <div class="trn-legend"><span data-x="trn.step.need"><i class="need"></i> Must be done</span><span data-x="trn.step.look">🔍 Investigation: optional, earns marks</span><span data-x="trn.step.good">🛡 Good practice: must still be true when you resolve</span></div>
+          <div class="trn-legend"><span data-x="trn.step.need"><i class="need"></i> Must be done</span><span data-x="trn.step.look"><gl-i class=search></gl-i> Investigation: optional, earns marks</span><span data-x="trn.step.good"><gl-i class=shield></gl-i> Good practice: must still be true when you resolve</span></div>
           <div class="trn-cards">${sh.items.map(it => card(it, sh, it === cur)).join('')}</div>`;
       } else {
         const menu = Object.keys(FAULTS).map(id => ({ id, f: FAULTS[id], n: candidates(id).length }));

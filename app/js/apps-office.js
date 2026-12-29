@@ -113,14 +113,14 @@
       buttons: [{
         label: 'Send', primary: true, x: 'ol.c.send', onClick: api => {
           const tos = api.$('#oc-to').value.split(/[;,]/).map(s => s.trim()).filter(Boolean), body = api.$('#oc-body').value, box = api.$('#oc-from').value;
-          if (!tos.length || tos.some(a => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a))) { S.alert('Outlook', 'We need to know who to send this to. Enter at least one full email address, such as <b>smartin@' + h(S.MAIL) + '</b>.', 'fluent', '⚠️'); return false; }
+          if (!tos.length || tos.some(a => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a))) { S.alert('Outlook', 'We need to know who to send this to. Enter at least one full email address, such as <b>smartin@' + h(S.MAIL) + '</b>.', 'fluent', 'warn'); return false; }
           const st = S.ext('mail'), subject = api.$('#oc-sub').value.trim() || '(No subject)';
           const mine = box === 'hd' ? HD() : { n: 'Alex Morgan', e: S.upn(me()) };
           st.msgs.push({ id: 'm' + (++st.n), box, folder: 'sent', from: mine, to: tos.join('; '), subject, body: '<p>' + h(body).replace(/\n/g, '<br>') + '</p>', at: iso(0), read: true, sentAs: box === 'hd' ? HD().e : null });
           S.did(`Sent an email${box === 'hd' ? ' from the IT Helpdesk mailbox' : ''}`, `<p>Outlook handed the message to <b>Exchange Online</b>, which checked it against the mail flow rules and delivered it to ${h(tos.join(', '))}.</p>` +
             (box === 'hd' ? '<p>You sent it <b>as helpdesk@</b>, not as yourself. That needs the <i>Send As</i> permission on the shared mailbox, and it means the reply comes back to the shared inbox where the whole team can see it.</p>' : '<p>It went from your own address, so any reply comes only to you. For ticket work, send from the shared IT Helpdesk mailbox instead.</p>') +
-            (/passw/i.test(body) ? '<p>⚠️ Your message mentions a <b>password</b>. Never email a password to the account it unlocks, and avoid emailing passwords at all: give a temporary one by phone or in person.</p>' : '') +
-            (x && x.phish && mode !== 'forward' ? '<p>⚠️ You replied to a phishing email. Replying tells the attacker the address is live and read by a person. Report it instead.</p>' : ''));
+            (/passw/i.test(body) ? '<p><gl-i class=warn></gl-i> Your message mentions a <b>password</b>. Never email a password to the account it unlocks, and avoid emailing passwords at all: give a temporary one by phone or in person.</p>' : '') +
+            (x && x.phish && mode !== 'forward' ? '<p><gl-i class=warn></gl-i> You replied to a phishing email. Replying tells the attacker the address is live and read by a person. Report it instead.</p>' : ''));
           S.toast('Your message was sent.', 'ok', 'Outlook');
           setTimeout(() => bounce(tos, subject, box), 1300);
           oSave();
@@ -156,7 +156,7 @@
     const st = S.ext('mail');
     if (kind === 'phish') {
       S.did(`Reported a phishing email`, `<p><b>Report phishing</b> removed the message from the mailbox and sent a copy to Microsoft and to the company's security mailbox, where it helps train the filter and lets an administrator pull the same email out of everyone else's inbox.</p>` + (x.phish || x.fwd
-        ? `<p>✅ Good call. The signs: an outside sender pretending to be a known name, urgency ("today", "final notice"), a link or attachment, and failed sender checks (SPF/DKIM/DMARC) in the message details.</p><p>A second-line follow-up is to search for the same sender in <b>Exchange › Message trace</b> and block it.</p>`
+        ? `<p><gl-i class=ok></gl-i> Good call. The signs: an outside sender pretending to be a known name, urgency ("today", "final notice"), a link or attachment, and failed sender checks (SPF/DKIM/DMARC) in the message details.</p><p>A second-line follow-up is to search for the same sender in <b>Exchange › Message trace</b> and block it.</p>`
         : `<p>This one was probably genuine. A false report does no harm, but tell the sender you did not read it.</p>`));
       if ((x.phish || x.fwd) && !st.phishXp) { st.phishXp = true; S.addXp(15, 'Reported a phishing email'); }
       S.toast('Thanks for reporting. The message was removed.', 'ok', 'Outlook');
@@ -198,8 +198,8 @@
     },
     ticket(d) { S.openTicket(d.id); }, desk() { S.go('tickets'); },
     rsvp(d) { const x = oCur(); x.rsvp = d.id === 'Accept' ? 'Accepted' : d.id === 'Decline' ? 'Declined' : 'Tentatively accepted'; S.did(`${x.rsvp} the meeting "${x.subject}"`, '<p>Your answer went back to the organiser and the meeting was added to your calendar. Recurring meetings like a daily stand-up are one invitation that covers every occurrence.</p>'); oSave(); },
-    link(d) { S.explain('ol.link', true); S.alert('This link is not what it says', `The text says one thing, but the link really goes to:<br><br><code>${h(d.url)}</code><br><br>Read the address from the <b>right</b>: the real site is <b>session-verify.example</b>, not Microsoft. "login.microsoftonline.com" is only a made-up subdomain in front of it.<br><br>In real life this opens a copy of the Microsoft sign-in page that steals the password. Do not click — use <b>Report › Report phishing</b>.`, 'fluent', '⛔'); },
-    attach() { S.explain('ol.attach', true); S.alert('Do not open this attachment', 'The name ends in <b>.pdf.htm</b>. It is not a PDF: it is a web page that opens in the browser and shows a fake sign-in form.<br><br>Double extensions (.pdf.htm, .docx.exe) are a classic trick, because Windows hides the last extension by default.', 'fluent', '⛔'); },
+    link(d) { S.explain('ol.link', true); S.alert('This link is not what it says', `The text says one thing, but the link really goes to:<br><br><code>${h(d.url)}</code><br><br>Read the address from the <b>right</b>: the real site is <b>session-verify.example</b>, not Microsoft. "login.microsoftonline.com" is only a made-up subdomain in front of it.<br><br>In real life this opens a copy of the Microsoft sign-in page that steals the password. Do not click — use <b>Report › Report phishing</b>.`, 'fluent', 'error'); },
+    attach() { S.explain('ol.attach', true); S.alert('Do not open this attachment', 'The name ends in <b>.pdf.htm</b>. It is not a PDF: it is a web page that opens in the browser and shows a fake sign-in form.<br><br>Double extensions (.pdf.htm, .docx.exe) are a classic trick, because Windows hides the last extension by default.', 'fluent', 'error'); },
     side(d) { S.explain(d.x, true); }
   };
 
@@ -247,8 +247,8 @@
     return {
       status: 'Available', seen: {},
       chats: {
-        'u-priya': msg('Morning Alex 👋 The queue is all yours today. If anything is beyond first line, post it in Escalations — and tell me what you have already checked.', 170),
-        'u-sophie': msg('Hi Alex, are you around? I am back from holiday and cannot get into anything 🙈 I will ring the desk.', 150),
+        'u-priya': msg('Morning Alex. The queue is all yours today. If anything is beyond first line, post it in Escalations — and tell me what you have already checked.', 170),
+        'u-sophie': msg('Hi Alex, are you around? I am back from holiday and cannot get into anything. I will ring the desk.', 150),
         'u-daniel': msg('Alex — my laptop keeps nagging about updates. Could you sort it remotely while I am in my 2pm meeting? I will leave it on.', 70),
         'u-grace': msg('Is something wrong with the network? Excel has frozen on me and the whole laptop is crawling.', 50),
         'u-jack': msg('Nothing is printing for me and the printers have vanished from the list?! I have contracts to get out today.', 35)
@@ -257,7 +257,7 @@
         'it-general': [post('u-priya', 'Reminder: verify identity before <b>every</b> password reset — call back on the desk extension or check the employee ID. No exceptions, even for managers.', 1500)],
         'it-esc': [post('u-priya', '<b>How to escalate to second line</b><br>Ticket number · what the user reported · what you checked · what you ruled out · what you need from us.<br>"It does not work, please look" gets sent back.', 2900, true)],
         'it-change': [post('u-priya', '<b>Change notice:</b> the intranet server BW-WEB01 moved to a new address (10.10.0.30) last night. DNS is updated. A PC that still goes to the old address has a stale DNS cache.', 600), post('u-priya', '<b>Patching:</b> the Workstations update ring installs every Thursday at 18:00. A laptop that is never restarted never finishes installing.', 4300)],
-        'all-general': [post('u-fatima', 'Please welcome <b>Zoe Carter</b>, who joins the Sales team as a Sales Executive 🎉', 300), post('u-carlos', 'Warehouse Wi-Fi maintenance this Saturday 07:00–09:00. Handheld scanners will be offline.', 2000)]
+        'all-general': [post('u-fatima', 'Please welcome <b>Zoe Carter</b>, who joins the Sales team as a Sales Executive <gl-i class=star></gl-i>', 300), post('u-carlos', 'Warehouse Wi-Fi maintenance this Saturday 07:00–09:00. Handheld scanners will be offline.', 2000)]
       }
     };
   };
@@ -275,14 +275,14 @@
   // What the (simulated) person answers.
   function replyFor(u, text) {
     const t = text.toLowerCase(), pc = pcOf(u);
-    if (u.id === 'u-priya') return /escalat|stuck|second line|l2|help/.test(t) ? 'Put it in the Escalations channel with the ticket number, what you checked and what you ruled out. I will pick it up from there.' : /\?/.test(t) ? 'Good question — check the Knowledge Base first, it is probably in there. If not, ask me again.' : '👍';
+    if (u.id === 'u-priya') return /escalat|stuck|second line|l2|help/.test(t) ? 'Put it in the Escalations channel with the ticket number, what you checked and what you ruled out. I will pick it up from there.' : /\?/.test(t) ? 'Good question — check the Knowledge Base first, it is probably in there. If not, ask me again.' : 'Noted, thanks.';
     if (/quick ?assist|remote|screen|code|connect/.test(t)) return pc && !S.reachable(pc) ? 'I cannot open anything — the laptop has no network at all. Can you come over to my desk?' : pc && pc.trustBroken ? 'I cannot even sign in to the laptop, so I cannot open anything on it.' : 'OK, I have opened Quick Assist. What code do I type in?';
     if (/restart|reboot|turn it off/.test(t)) return 'OK, restarting now — give me a couple of minutes.';
     if (/password/.test(t)) return 'Got it, thank you! I will change it as soon as I am in.';
     if (/sign out|log ?off|sign back in|log ?out/.test(t)) return 'Signing out and back in now…';
-    if (/try|working|fixed|sorted|should be|done|can you check/.test(t)) return faultFixed(u) ? 'Yes! All working now. Thank you so much 🙌' : 'Still the same, I am afraid 😕';
+    if (/try|working|fixed|sorted|should be|done|can you check/.test(t)) return faultFixed(u) ? 'Yes! All working now. Thank you so much!' : 'Still the same, I am afraid.';
     if (/\?/.test(t)) return pc ? `Not sure, sorry. I am on ${pc.name} if that helps.` : 'Not sure, sorry!';
-    return ['OK 👍', 'Thanks Alex!', 'Will do.'][T.n++ % 3];
+    return ['OK, thanks.', 'Thanks Alex!', 'Will do.'][T.n++ % 3];
   }
   function sendChat(u, text) {
     const st = S.ext('teams'), p = presence(u);
@@ -298,7 +298,7 @@
     list.push(p); T.draft = '';
     if (T.chan === 'it-esc') {
       const ok = /(inc|req|sec)-?\d+/i.test(text) && text.length > 60;
-      S.did('Escalated to second line in Teams', `<p>You posted in the IT team's <b>Escalations</b> channel. This is how work moves from first line to second line: in writing, where the whole team can see it.</p>${ok ? '<p>✅ You gave a ticket number and some detail, which is what second line needs to start without calling you back.</p>' : '<p>⚠️ A good escalation has: the <b>ticket number</b>, what the user reported, what you checked, what you ruled out and what you need. Yours was short on that.</p>'}`);
+      S.did('Escalated to second line in Teams', `<p>You posted in the IT team's <b>Escalations</b> channel. This is how work moves from first line to second line: in writing, where the whole team can see it.</p>${ok ? '<p><gl-i class=ok></gl-i> You gave a ticket number and some detail, which is what second line needs to start without calling you back.</p>' : '<p><gl-i class=warn></gl-i> A good escalation has: the <b>ticket number</b>, what the user reported, what you checked, what you ruled out and what you need. Yours was short on that.</p>'}`);
       setTimeout(() => { p.replies.push({ by: 'u-priya', t: ok ? 'Thanks, that is clear. Leave the ticket assigned to you, add these notes to it and I will take a look after my 11:00.' : 'Which ticket is this, and what have you tried so far? Please add the ticket number and what you ruled out.', at: iso(0) }); tSave(); }, 1500);
     } else setTimeout(() => { p.likes = 1; tSave(); }, 1200);
     tSave();
@@ -358,7 +358,7 @@
         const ch = CHANNELS.find(c => c.id === T.chan);
         side = `<div class="tms-sh"><b>Teams</b></div>` + ['IT Team', 'All Company'].map(tn => `<div class="tms-team" data-x="tms.team"><span class="tms-tl">${initials(tn)}</span>${tn}</div>` + CHANNELS.filter(c => c.team === tn).map(c => `<button class="tms-ch ${T.chan === c.id ? 'on' : ''}" data-act="chan" data-id="${c.id}" data-x="${c.x}">${c.name}</button>`).join('')).join('');
         main = `<div class="tms-h"><span class="tms-tl">${initials(ch.team)}</span><div><b>${ch.name}</b><em>${ch.team}</em></div></div>
-          <div class="tms-msgs">${(st.posts[T.chan] || []).map((p, i) => { const u = S.obj(p.by) || { display: 'Former employee' }; return `<div class="tms-post" data-x="${ch.x}"><span class="ava sm">${h(initials(u.display))}</span><div><em>${h(u.display)} · ${when(p.at)}${p.pin ? ' · 📌 Pinned' : ''}</em><p>${p.t}</p><span class="tms-re"><button data-act="like" data-id="${i}">${S.fi('like', 14)}${p.likes || ''}</button></span>${p.replies.map(r => `<div class="tms-reply"><em>${h((S.obj(r.by) || {}).display || '')} · ${when(r.at)}</em><p>${h(r.t)}</p></div>`).join('')}</div></div>`; }).join('')}</div>${box(T.chan === 'it-esc' ? 'Escalate: ticket number, what you checked, what you need' : 'Start a post')}`;
+          <div class="tms-msgs">${(st.posts[T.chan] || []).map((p, i) => { const u = S.obj(p.by) || { display: 'Former employee' }; return `<div class="tms-post" data-x="${ch.x}"><span class="ava sm">${h(initials(u.display))}</span><div><em>${h(u.display)} · ${when(p.at)}${p.pin ? ' · <gl-i class=pin></gl-i> Pinned' : ''}</em><p>${p.t}</p><span class="tms-re"><button data-act="like" data-id="${i}">${S.fi('like', 14)}${p.likes || ''}</button></span>${p.replies.map(r => `<div class="tms-reply"><em>${h((S.obj(r.by) || {}).display || '')} · ${when(r.at)}</em><p>${h(r.t)}</p></div>`).join('')}</div></div>`; }).join('')}</div>${box(T.chan === 'it-esc' ? 'Escalate: ticket number, what you checked, what you need' : 'Start a post')}`;
       } else if (T.tab === 'calls') {
         side = `<div class="tms-sh"><b>Calls</b></div><div class="tms-note" data-x="tms.rail.calls">Speed dial</div>`;
         main = `<div class="tms-h"><b>Speed dial</b></div><div class="tms-msgs tms-dial">${S.m365Users().filter(u => u.id !== S.ME && u.parent && u.parent !== 'bw-svc' && u.licenses.length).map(u => `<div class="tms-d" data-x="tms.call"><span class="ava sm">${h(initials(u.display))}${dot(presence(u))}</span><span><b>${h(u.display)}</b><em>${h(u.title)}</em></span><button data-act="call" data-id="${u.id}" title="Call">${S.fi('call', 16)}</button></div>`).join('')}</div>`;
@@ -453,7 +453,7 @@
     pause() { Q.paused = !Q.paused; qDraw(); },
     leave() { qEnd(); },
     tool(d) { openTool(d.id); },
-    restart() { const c = S.obj(Q.pc), p = S.pcx(c.id); if (!Q.control) return openTool('x'); S.confirm('Restart', `Restart <b>${h(c.name)}</b>? The user will lose anything not saved. Quick Assist reconnects by itself when the PC is back.`, () => { const had = p.restart; p.restart = false; S.pcx(c.id).killed = []; if (S.sysOnRestart) S.sysOnRestart(c); S.did(`Restarted ${c.name}`, `<p>A restart ends every program, finishes installing updates and reloads Windows from clean.${had ? ' ✅ The pending updates on this PC have now finished installing.' : ''}</p><p>Always ask the user to save their work first.</p>`); S.commit(); }, 'fluent'); },
+    restart() { const c = S.obj(Q.pc), p = S.pcx(c.id); if (!Q.control) return openTool('x'); S.confirm('Restart', `Restart <b>${h(c.name)}</b>? The user will lose anything not saved. Quick Assist reconnects by itself when the PC is back.`, () => { const had = p.restart; p.restart = false; S.pcx(c.id).killed = []; if (S.sysOnRestart) S.sysOnRestart(c); S.did(`Restarted ${c.name}`, `<p>A restart ends every program, finishes installing updates and reloads Windows from clean.${had ? ' <gl-i class=ok></gl-i> The pending updates on this PC have now finished installing.' : ''}</p><p>Always ask the user to save their work first.</p>`); S.commit(); }, 'fluent'); },
     info(d) { S.explain(d.x, true); }
   };
 

@@ -3,12 +3,17 @@
    ============================================================================= */
 
 /* ---- top bar buttons ---- */
-.top-btn.train { border-color: #7a6320; color: #ffd45c; }
-.top-btn.train:hover { background: #33290a; color: #ffe08a; }
-.top-btn.train.on { background: #ffd45c; border-color: #ffd45c; color: #1d1600; font-weight: 700; }
-.top-btn.train.has { background: #1f6b3a; border-color: #2f9a56; color: #fff; animation: trn-pulse 1.6s ease-in-out infinite; }
+/* Start training is the one main action in the top bar, so it is the only filled button.
+   While a shift runs it turns into a quiet counter; when a report is waiting it turns green. */
+.top-btn.train { background: var(--gold); color: #1d1600; font-weight: 600; padding: 0 14px; }
+.top-btn.train:hover { background: #ffcf33; color: #1d1600; }
+.top-btn.train.on { background: #2a2206; color: #ffd45c; box-shadow: inset 0 0 0 1px #7a6320; }
+.top-btn.train.on:hover { background: #3a2f08; color: #ffe08a; }
+.top-btn.train.on em { background: #ffd45c; color: #1d1600; }
+.top-btn.train.has { background: #1f7a41; color: #fff; animation: trn-pulse 1.6s ease-in-out infinite; }
+.top-btn.train.has:hover { background: #25904d; color: #fff; }
 @keyframes trn-pulse { 50% { box-shadow: 0 0 0 4px rgba(47, 154, 86, .35); } }
-#btn-ai.on { border-color: #7d5bd6; color: #d9ccff; }
+#btn-ai.on { color: #d9ccff; } #btn-ai.on em { background: #6a48c9; color: #fff; }
 
 /* ---- the Training page ---- */
 .trn { height: 100%; overflow: auto; padding: 22px 28px 40px; background: #f4f6fa; }

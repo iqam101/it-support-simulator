@@ -18,7 +18,7 @@ const bad = [...defined].filter(k => !/^[a-z0-9.]+$/.test(k));
 if (bad.length) console.log('BAD KEY NAMES (use a-z 0-9 . only):', bad.join(', '));
 
 // Keys start with the short name of the tool they belong to.
-const PREFIX = 'ad|m|t|tk|kb|rail|shell|home|arch|coach|ol|tms|qa|fx|set|tmg|svc|ev|dm|en|ex|it|gp|dns|dhcp|cp|trn|ai|rdp|sm|cm|dk|fsrm|wsb|pm|iis|sp|wf|lu|crt|ts|pf|rm|reg|mc|si|ss|dt|adac|adsi';
+const PREFIX = 'ad|m|t|tk|kb|rail|shell|home|arch|coach|ol|tms|qa|fx|set|tmg|svc|ev|dm|en|ex|it|gp|dns|dhcp|cp|trn|ai|rdp|sm|cm|dk|fsrm|wsb|pm|iis|sp|wf|lu|crt|ts|pf|rm|reg|mc|si|ss|dt|adac|adsi|cc';
 const used = new Set();
 const html = fs.readFileSync(path.join(dir, '..', 'index.html'), 'utf8');
 const re = new RegExp('[\'"`=]((?:' + PREFIX + ')\\.[a-z0-9.]+)[\'"`]', 'g');
