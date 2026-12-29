@@ -4,6 +4,83 @@ A desktop training game for IT Support Specialists. You work the service desk of
 company (Brightwave Logistics) using simulated copies of the tools a real technician uses.
 Nothing connects to a real network, so nothing can be broken.
 
+![The simulated work PC with the Coach beside it](docs/screenshots/01-desktop.png)
+
+## Who it is for
+
+An IT Support Specialist learns the job by doing it, and a real company cannot let a beginner
+practise on its live accounts and servers. This simulator is the place to practise first.
+
+- **New starters on a service desk** work real-looking tickets before they touch production.
+- **Students and career changers** get the hands-on experience that job adverts and interviews
+  ask for: resetting a password in Active Directory, assigning a licence, reading `ipconfig`.
+- **Team leads and trainers** hand it to a new colleague for the first weeks, next to shadowing.
+- **Working technicians** rehearse what they rarely get to do: wipe a device, restore a file,
+  restart a server, handle a compromised account.
+
+Everything a click changes is explained. The **Coach** on the right says what each button is,
+why it exists and how a real company uses it, and after every change it tells you what really
+happened behind the scenes.
+
+## A working day inside the company
+
+You are Alex Morgan, the new technician at Brightwave Logistics, a company with its own
+Active Directory domain, five servers and Microsoft 365. This is what a shift looks like.
+
+**1. The queue.** Requests arrive the way they do in a real company: a phone call, an email, a
+walk-up, a portal form, a monitoring alert. Each ticket shows who is asking, the request in the
+user's own words, what a good technician checks first, and the tools for the job. You set the
+priority, fix the problem and write the resolution; the simulator checks the fix itself.
+
+![Service Desk: the ticket queue and one open ticket](docs/screenshots/02-service-desk.png)
+
+**2. Accounts and access.** Most first-line work happens in Active Directory Users and
+Computers: reset a password, unlock an account, add somebody to a group, disable a leaver. The
+console has the real tree, menus, dialogs and error messages.
+
+![Active Directory Users and Computers with the right-click menu of a user](docs/screenshots/03-active-directory.png)
+
+**3. The cloud side.** The same people exist in Microsoft 365. Licences, MFA, shared mailboxes
+and mail forwarding are handled in the admin centers (Microsoft 365, Entra, Exchange, Intune),
+and you learn which accounts are synced from the servers and which live only in the cloud.
+
+![Microsoft 365 admin center: active users](docs/screenshots/04-microsoft-365.png)
+
+**4. The command line.** A working PowerShell window answers the commands a technician types
+every day (`ping`, `nslookup`, `ipconfig`, `gpupdate`, `Get-ADUser`, `Enter-PSSession`…), with
+results that match the state of the simulated network. A cheat sheet sits beside it, and each
+new command you learn earns XP.
+
+![Windows PowerShell with ping and nslookup, and the cheat sheet](docs/screenshots/05-terminal.png)
+
+**5. Second line: the servers.** Harder tickets arrive as you level up, and they take you into
+the Windows Server 2022 tools: Server Manager, DNS, DHCP, Group Policy, file shares and quotas,
+backup, IIS, and Remote Desktop to each of the five servers.
+
+![Server Manager dashboard](docs/screenshots/06-server-manager.png)
+
+**6. Training shifts.** *Start training* turns the day's tickets into a marked shift of three,
+five or eight cases, each broken into tasks that are ticked off as you do them. You can also
+practise one topic at a time, from a locked account to a compromised one.
+
+![Training mode: shift sizes and topics](docs/screenshots/07-training.png)
+
+**7. Build the company yourself.** In the CorporateCraft mini game you build the offices and the
+network behind all of this: switches, fibre between buildings, a router and a firewall. The
+network tester shows the way traffic takes from any PC.
+
+![CorporateCraft: a finished campus with the network tester on a warehouse PC](docs/screenshots/08-corporatecraft.png)
+
+**8. Remote support.** When a user calls, you connect to their PC, find the fault at the
+command prompt, fix it and log off, as you would with a remote tool at work.
+
+![A remote session: finding and ending a runaway process](docs/screenshots/09-remote-session.png)
+
+**9. What your design is worth.** *Run a day* tests the network with a power cut, an attack
+from the Internet, a cut fibre and a hot afternoon, and reports the uptime.
+
+![The report after a simulated working day](docs/screenshots/10-day-report.png)
+
 ## Start it
 
 **Standalone app (no Node.js needed):** open `dist/IT Support Simulator-win32-x64/` and
@@ -235,7 +312,8 @@ app/js/terminal-server.js  The Windows Server commands of the terminal
 app/js/training.js   Training mode: fault library, practice cases, shifts, task lists, marking
 app/js/ai.js         AI settings dialog, AI-written cases, AI coach chat
 app/js/craft.js      CorporateCraft, the mini game (styling in app/css/craft.css)
-tools/               Dev helpers (release builder, browser preview server, key checker)
+tools/               Dev helpers (release builder, browser preview server, key checker, screenshots)
+docs/screenshots/    The pictures in this README; retake them with: npx electron tools/snaps.js
 ```
 
 To add a ticket, append an object to `Sim.TICKETS` in `tickets.js` — its `check()` function

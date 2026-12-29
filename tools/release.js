@@ -39,7 +39,7 @@ async function makeApp() {
   const [folder] = await packager({
     dir: root, name: 'IT Support Simulator', platform: 'win32', arch: 'x64', out: dist, overwrite: true, asar: true, prune: true,
     // Only main.js, ai-main.js, preload.js, package.json and /app are needed at runtime.
-    ignore: [/^\/tools($|\/)/, /^\/dist($|\/)/, /^\/\.claude($|\/)/, /^\/\.git($|\/)/, /^\/\.gitignore$/, /^\/task\.txt$/, /^\/README\.md$/, /^\/Start Simulator\.bat$/, /^\/package-lock\.json$/],
+    ignore: [/^\/tools($|\/)/, /^\/docs($|\/)/, /^\/dist($|\/)/, /^\/\.claude($|\/)/, /^\/\.git($|\/)/, /^\/\.gitignore$/, /^\/task\.txt$/, /^\/README\.md$/, /^\/Start Simulator\.bat$/, /^\/package-lock\.json$/],
     appCopyright: 'Independent training simulation',
     win32metadata: { CompanyName: 'IT Support Simulator', FileDescription: 'IT Support Simulator', ProductName: 'IT Support Simulator' }
   });
