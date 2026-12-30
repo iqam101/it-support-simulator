@@ -4,6 +4,12 @@ A desktop training game for IT Support Specialists. You work the service desk of
 company (Brightwave Logistics) using simulated copies of the tools a real technician uses.
 Nothing connects to a real network, so nothing can be broken.
 
+[![The video: IT Support Simulator in 25 seconds](docs/video/it-support-simulator.jpg)](docs/video/it-support-simulator.mp4)
+
+**[Watch the 25-second video](docs/video/it-support-simulator.mp4)**, with a voice-over: the
+ticket queue, Active Directory, PowerShell, the servers, the Coach and CorporateCraft.
+Music: Sascha Ende, ende.app (CC BY 4.0).
+
 ![The simulated work PC with the Coach beside it](docs/screenshots/01-desktop.png)
 
 ## Who it is for
@@ -314,6 +320,8 @@ app/js/ai.js         AI settings dialog, AI-written cases, AI coach chat
 app/js/craft.js      CorporateCraft, the mini game (styling in app/css/craft.css)
 tools/               Dev helpers (release builder, browser preview server, key checker, screenshots)
 docs/screenshots/    The pictures in this README; retake them with: npx electron tools/snaps.js
+docs/video/          The launch video and its poster picture (made from the same screens, taken
+                     at double size by setting SNAPS_SCALE=2 before running tools/snaps.js)
 ```
 
 To add a ticket, append an object to `Sim.TICKETS` in `tickets.js` — its `check()` function

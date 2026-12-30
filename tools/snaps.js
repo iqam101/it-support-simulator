@@ -14,7 +14,11 @@ const { app, BrowserWindow } = require('electron');
 const fs = require('fs'), os = require('os'), path = require('path');
 
 const root = path.join(__dirname, '..');
-const out = path.join(root, 'docs', 'screenshots');
+// Two optional settings, for pictures that will be zoomed into (a video, a poster):
+//     SNAPS_SCALE=2   twice as many pixels (2880x1800), the same layout
+//     SNAPS_OUT=dir   save somewhere else than docs/screenshots
+const scale = Math.max(1, Math.min(3, Number(process.env.SNAPS_SCALE) || 1));
+const out = process.env.SNAPS_OUT ? path.resolve(process.env.SNAPS_OUT) : path.join(root, 'docs', 'screenshots');
 const only = process.argv.slice(2).filter(a => !a.startsWith('-') && !a.endsWith('snaps.js'));
 const W = 1440, H = 900;
 
@@ -69,14 +73,23 @@ app.whenReady().then(async () => {
   await win.loadFile(path.join(root, 'app', 'index.html'));
   const run = js => win.webContents.executeJavaScript('(async () => {' + js + '})()');
   await run(HELPERS + 'await sleep(800);');
+  // More pixels without a bigger window: the page is drawn at a higher pixel ratio and
+  // the picture is taken through the developer-tools connection.
+  const dbg = win.webContents.debugger;
+  if (scale > 1) { dbg.attach('1.3'); await dbg.sendCommand('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: scale, mobile: false }); await run('await sleep(400);'); }
+  const shoot = async () => {
+    if (scale > 1) { const r = await dbg.sendCommand('Page.captureScreenshot', { format: 'png' }); return { png: Buffer.from(r.data, 'base64'), size: (W * scale) + 'x' + (H * scale) }; }
+    const img = await win.webContents.capturePage();
+    return { png: img.toPNG(), size: img.getSize().width + 'x' + img.getSize().height };
+  };
   let failed = 0;
   for (const [name, js] of SHOTS) {
     try {
       await run(js + '; await sleep(450);');
       if (only.length && !only.some(o => name.includes(o))) continue;
-      const img = await win.webContents.capturePage();
-      fs.writeFileSync(path.join(out, name + '.png'), img.toPNG());
-      console.log('saved', name + '.png', img.getSize().width + 'x' + img.getSize().height);
+      const shot = await shoot();
+      fs.writeFileSync(path.join(out, name + '.png'), shot.png);
+      console.log('saved', name + '.png', shot.size);
     } catch (e) { failed++; console.log('FAILED', name, e.message); }
   }
   app.exit(failed ? 1 : 0);

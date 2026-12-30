@@ -2,3 +2,5 @@
 node_modules/
 # Build output (created with: npm run release) — published as GitHub release files instead
 dist/
+# Working files of the launch video (the finished video is in docs/video/)
+brag-output/
